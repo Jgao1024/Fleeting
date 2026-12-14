@@ -1,0 +1,12 @@
+# Rust / build artifacts
+target/
+**/*.rs.bk
+
+# Local runtime data
+*.db
+*.db-shm
+*.db-wal
+
+# OS
+.DS_Store
+Thumbs.db

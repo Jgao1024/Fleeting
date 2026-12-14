@@ -1,0 +1,4197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>流转 · 一键流转的销售待办 — 可点击原型</title>
+<meta name="description" content="流转：给销售用的 Windows 待办客户端原型。点一下完成当前步骤，自动进入下一步并重新计时。">
+<style>
+/* ============================================================
+   流转 · 销售流程待办 — 可点击 Windows 客户端原型
+   ============================================================ */
+:root {
+  --ink: #1f2a28;
+  --ink-2: #37433f;
+  --muted: #7b7a70;
+  --faint: #a7a296;
+  --paper: #f7f3ec;
+  --paper-2: #fbf8f3;
+  --card: #fffdf9;
+  --line: #e7dfd2;
+  --line-strong: #d8cebd;
+  --accent: #e6582f;
+  --accent-deep: #b94320;
+  --accent-soft: #fbe9e1;
+  --jade: #2f6c5d;
+  --jade-soft: #e4efe9;
+  --amber: #a66a14;
+  --amber-soft: #f8ecd8;
+  --taskbar-h: 46px;
+  --proto-top: 58px;
+  --anno-w: 452px;
+  --win-w: 1120px;
+  --win-h: 700px;
+  --font-ui: "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-display: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", Georgia, serif;
+  --font-mono: "Cascadia Mono", "SF Mono", "Consolas", "Menlo", monospace;
+  --ease-out: cubic-bezier(.22, .8, .28, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .5, 1);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--font-ui);
+  color: var(--ink);
+  background: #17332e;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[hidden] { display: none !important; }
+svg.i { width: 1em; height: 1em; display: block; flex: none; }
+
+/* ---------------- Desktop & wallpaper ---------------- */
+.desktop {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background:
+    radial-gradient(1100px 760px at 8% 8%, #2f6256 0%, transparent 58%),
+    radial-gradient(900px 700px at 92% 14%, #d98e5b 0%, transparent 55%),
+    radial-gradient(1000px 900px at 78% 100%, #e6c79f 0%, transparent 62%),
+    radial-gradient(800px 700px at 10% 95%, #5d8a78 0%, transparent 60%),
+    linear-gradient(135deg, #17362f 0%, #2a564a 38%, #577d6c 64%, #b59675 86%, #d0714f 100%);
+}
+.wallpaper { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.wallpaper::before {
+  content: "";
+  position: absolute;
+  width: 78vw; height: 78vw;
+  left: 16vw; top: -28vw;
+  border-radius: 44% 56% 61% 39% / 48% 39% 61% 52%;
+  background:
+    radial-gradient(closest-side at 42% 48%, rgba(255, 216, 177, .55) 0%, rgba(232, 148, 102, .30) 42%, rgba(232, 148, 102, 0) 72%),
+    conic-gradient(from 210deg at 56% 40%, rgba(255, 233, 205, .24), rgba(255, 163, 107, .06), rgba(63, 114, 96, .18), rgba(255, 233, 205, .24));
+  filter: blur(6px) saturate(1.05);
+  transform: rotate(-12deg);
+  opacity: .95;
+}
+.wallpaper::after {
+  content: "";
+  position: absolute;
+  width: 52vw; height: 52vw;
+  right: -14vw; bottom: -24vw;
+  border-radius: 58% 42% 37% 63% / 46% 55% 45% 54%;
+  background:
+    radial-gradient(closest-side at 50% 42%, rgba(255, 226, 190, .48), rgba(255, 195, 147, .18) 48%, transparent 72%),
+    conic-gradient(from 40deg at 50% 50%, rgba(50, 95, 80, .22), rgba(255, 221, 185, .16), rgba(218, 121, 82, .16), rgba(50, 95, 80, .22));
+  filter: blur(2px);
+  transform: rotate(18deg);
+}
+.wallpaper .veil {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(18, 44, 38, .14) 0%, transparent 26%, transparent 74%, rgba(13, 33, 29, .28) 100%);
+}
+.wallpaper .grain {
+  position: absolute; inset: 0;
+  opacity: .07;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/></svg>");
+  mix-blend-mode: soft-light;
+}
+
+/* ---------------- Prototype chrome (outside window) ---------------- */
+.proto-tools {
+  position: fixed;
+  z-index: 70;
+  top: 0; left: 0; right: 0;
+  height: var(--proto-top);
+  padding: 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: #f7f1e6;
+  pointer-events: none;
+}
+.proto-tools > * { pointer-events: auto; }
+.proto-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  letter-spacing: .01em;
+  color: rgba(250, 246, 238, .88);
+  background: rgba(15, 38, 32, .32);
+  border: 1px solid rgba(255, 255, 255, .14);
+  padding: 8px 13px;
+  border-radius: 999px;
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  white-space: nowrap;
+}
+.proto-hint .pulse-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #ffb58b;
+  box-shadow: 0 0 0 0 rgba(255, 181, 139, .55);
+  animation: dotPulse 2.4s ease-out infinite;
+}
+.proto-btns { display: flex; align-items: center; gap: 8px; }
+.proto-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12.5px; font-weight: 550;
+  color: #fbf7ee;
+  background: rgba(15, 38, 32, .34);
+  border: 1px solid rgba(255, 255, 255, .15);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  transition: background .18s ease, transform .18s ease, border-color .18s ease;
+  white-space: nowrap;
+}
+.proto-btn:hover { background: rgba(15, 38, 32, .5); border-color: rgba(255, 255, 255, .24); }
+.proto-btn:active { transform: scale(.96); }
+.proto-btn.strong { background: #fbf7ee; color: var(--ink); border-color: transparent; }
+.proto-btn.strong:hover { background: #fff; }
+
+/* ---------------- Stage & window fit ---------------- */
+.stage {
+  position: absolute;
+  left: 0; right: 0;
+  top: var(--proto-top);
+  bottom: calc(var(--taskbar-h) + 10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  transition: right .28s var(--ease-out);
+}
+.win-fit {
+  position: relative;
+  width: var(--win-w);
+  height: var(--win-h);
+  transition: transform .3s var(--ease-out), opacity .24s ease, width .2s ease, height .2s ease;
+  will-change: transform;
+}
+.win-fit.minimized {
+  transform: translateY(62vh) scale(.42);
+  opacity: 0;
+  pointer-events: none;
+}
+.app-window {
+  position: absolute;
+  inset: 0;
+  width: var(--win-w);
+  height: var(--win-h);
+  transform-origin: top left;
+  transition: transform .28s var(--ease-out);
+  background: var(--paper);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .38);
+  box-shadow:
+    0 46px 110px rgba(6, 22, 18, .48),
+    0 12px 30px rgba(6, 22, 18, .28),
+    0 0 0 1px rgba(15, 34, 29, .18);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+
+/* ---------------- Taskbar ---------------- */
+.taskbar {
+  position: absolute;
+  z-index: 40;
+  left: 0; right: 0; bottom: 0;
+  height: var(--taskbar-h);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(247, 242, 233, .72);
+  border-top: 1px solid rgba(255, 255, 255, .42);
+  backdrop-filter: blur(26px) saturate(1.35);
+  -webkit-backdrop-filter: blur(26px) saturate(1.35);
+  color: #1c2825;
+  user-select: none;
+  transition: right .28s var(--ease-out);
+}
+.tb-side { flex: 1 1 0; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.tb-side.right { justify-content: flex-end; gap: 6px; }
+.tb-center { display: flex; align-items: center; gap: 6px; flex: none; }
+.tb-icon {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  display: grid; place-items: center;
+  color: rgba(28, 40, 37, .72);
+  transition: background .16s ease, transform .16s ease;
+}
+.tb-icon:hover { background: rgba(255, 255, 255, .55); }
+.tb-icon:active { transform: scale(.92); }
+.tb-icon svg { width: 17px; height: 17px; }
+.tb-icon.deco { opacity: .64; }
+.tb-app {
+  position: relative;
+  width: 38px; height: 34px;
+  border-radius: 9px;
+  display: grid; place-items: center;
+  background: rgba(255, 255, 255, .5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4);
+  transition: background .16s ease, transform .16s ease;
+}
+.tb-app:hover { background: rgba(255, 255, 255, .78); }
+.tb-app:active { transform: scale(.94); }
+.tb-app::after {
+  content: "";
+  position: absolute;
+  bottom: 2px; left: 50%;
+  width: 12px; height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: translateX(-50%);
+  transition: width .2s ease;
+}
+.tb-app.minimized::after { width: 5px; background: rgba(28, 40, 37, .45); }
+.tb-app .app-glyph { width: 22px; height: 22px; border-radius: 6px; }
+.tb-tray {
+  display: flex; align-items: center; gap: 2px;
+  padding: 2px 6px;
+}
+.tb-tray .tb-icon { width: 28px; height: 30px; }
+.tray-app {
+  position: relative;
+  width: 28px; height: 28px;
+  border-radius: 7px;
+  display: grid; place-items: center;
+  transition: background .16s ease;
+}
+.tray-app:hover { background: rgba(255, 255, 255, .6); }
+.tray-app .app-glyph { width: 19px; height: 19px; border-radius: 5px; }
+.tray-app .tray-dot {
+  position: absolute; right: 1px; top: 1px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent);
+  border: 1.5px solid #f7f2e9;
+}
+.tb-clock {
+  display: flex; flex-direction: column;
+  align-items: flex-end;
+  font-size: 11.5px; line-height: 1.28;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.tb-clock b { font-weight: 600; }
+
+/* Generic app glyph */
+.app-glyph {
+  display: grid; place-items: center;
+  background: linear-gradient(145deg, #2b6a5a 0%, #1d4038 100%);
+  color: #fff7ea;
+  font-family: var(--font-display);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18);
+  line-height: 1;
+}
+.app-glyph.small { width: 21px; height: 21px; border-radius: 6px; font-size: 12px; }
+.app-glyph.tiny { width: 17px; height: 17px; border-radius: 5px; font-size: 10px; }
+
+/* ---------------- Window chrome ---------------- */
+.titlebar {
+  flex: none;
+  height: 38px;
+  padding: 0 0 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #eee7da;
+  border-bottom: 1px solid #e0d7c7;
+  user-select: none;
+}
+.tb-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tb-left .app-glyph { width: 19px; height: 19px; border-radius: 5px; font-size: 11px; }
+.tb-name { font-family: var(--font-display); font-weight: 700; font-size: 14.5px; letter-spacing: .06em; }
+.tb-sub { font-size: 11.5px; color: var(--muted); margin-left: 2px; }
+.tb-right { display: flex; align-items: center; gap: 14px; height: 100%; }
+.save-state {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--muted);
+  white-space: nowrap;
+}
+.save-state i {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #4f9c7e;
+  box-shadow: 0 0 0 3px rgba(79, 156, 126, .14);
+}
+.win-controls { display: flex; height: 100%; align-items: stretch; }
+.win-btn {
+  width: 46px; height: 100%;
+  display: grid; place-items: center;
+  color: #3b4642;
+  transition: background .13s ease, color .13s ease, transform .12s ease;
+}
+.win-btn svg { width: 13px; height: 13px; }
+.win-btn:hover { background: rgba(31, 42, 40, .09); }
+.win-btn:active { transform: scale(.92); background: rgba(31, 42, 40, .16); }
+.win-btn.close:hover { background: #d7442f; color: #fff; }
+.win-btn.close:active { background: #bf3522; }
+
+.appbar {
+  flex: none;
+  height: 54px;
+  padding: 0 18px 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--paper-2);
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 5;
+}
+.tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: #efe8dc;
+  box-shadow: inset 0 0 0 1px rgba(31, 42, 40, .04);
+}
+.tab {
+  position: relative;
+  height: 31px;
+  padding: 0 18px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: #6f6d63;
+  letter-spacing: .02em;
+  transition: color .18s ease, background .18s ease, box-shadow .18s ease, transform .15s ease;
+}
+.tab:hover { color: var(--ink); }
+.tab:active { transform: scale(.97); }
+.tab.active {
+  background: #fffdf9;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(31, 42, 40, .08), 0 3px 9px rgba(31, 42, 40, .06), inset 0 0 0 1px rgba(31, 42, 40, .04);
+}
+.tab .tab-dot {
+  position: absolute;
+  right: 7px; top: 7px;
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  transform: scale(.4);
+  transition: all .2s ease;
+}
+.tab.has-due .tab-dot { opacity: 1; transform: scale(1); }
+.appbar-right { display: flex; align-items: center; gap: 8px; }
+
+.icon-btn {
+  width: 34px; height: 34px;
+  display: inline-grid; place-items: center;
+  border-radius: 9px;
+  color: #5e645e;
+  transition: background .16s ease, color .16s ease, transform .14s ease;
+}
+.icon-btn:hover { background: #efe8dc; color: var(--ink); }
+.icon-btn:active { transform: scale(.92); }
+.icon-btn svg { width: 17px; height: 17px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 36px; padding: 0 16px;
+  border-radius: 10px;
+  font-size: 13px; font-weight: 600;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  transition: background .16s ease, color .16s ease, border-color .16s ease, transform .14s ease, box-shadow .16s ease;
+}
+.btn:active { transform: scale(.97); }
+.btn svg { width: 14px; height: 14px; }
+.btn.primary { background: var(--accent); color: #fffaf4; box-shadow: 0 6px 16px rgba(230, 88, 47, .24), inset 0 1px 0 rgba(255, 255, 255, .22); }
+.btn.primary:hover { background: #d94e27; box-shadow: 0 8px 20px rgba(230, 88, 47, .3); }
+.btn.primary:active { background: #c9451f; }
+.btn.dark { background: var(--ink); color: #fbf7ef; }
+.btn.dark:hover { background: #2a3633; }
+.btn.ghost { background: transparent; color: var(--ink-2); border: 1px solid var(--line-strong); }
+.btn.ghost:hover { background: #fffdf9; border-color: #c7bca9; }
+.btn.small { height: 32px; padding: 0 13px; font-size: 12.5px; border-radius: 9px; }
+.btn.danger-ghost { color: #a7472e; border: 1px solid transparent; background: transparent; }
+.btn.danger-ghost:hover { background: #fbe9e2; }
+.btn[disabled] { opacity: .45; pointer-events: none; }
+
+/* ---------------- Content area ---------------- */
+.content {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(680px 280px at 82% -8%, rgba(230, 88, 47, .055), transparent 70%),
+    var(--paper);
+}
+.view {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 15px 0 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #d3c8b6 transparent;
+}
+.view::-webkit-scrollbar { width: 8px; }
+.view::-webkit-scrollbar-thumb { background: #d7ccbb; border-radius: 99px; border: 2px solid var(--paper); }
+.col {
+  width: 726px;
+  max-width: calc(100% - 48px);
+  margin: 0 auto;
+}
+.view.swap-in { animation: viewIn .24s var(--ease-out); }
+
+/* ---------------- Today view ---------------- */
+.today-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 2px;
+}
+.today-head h1, .page-head h1 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.15;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.head-date {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: .01em;
+}
+.today-counts {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12px; color: var(--muted);
+  padding-bottom: 4px;
+  white-space: nowrap;
+}
+.today-counts b { color: var(--ink-2); font-weight: 600; }
+.today-counts .dot { width: 3px; height: 3px; border-radius: 50%; background: #c1b7a5; }
+.today-counts .overdue-txt { color: var(--accent-deep); font-weight: 600; }
+
+.brief-strip {
+  margin-top: 11px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 8px 10px 8px 12px;
+  border-radius: 11px;
+  background: linear-gradient(90deg, #fdf1e6 0%, #fbf4e9 58%, #f8f1e4 100%);
+  border: 1px solid #f0dfca;
+  animation: briefIn .5s var(--ease-out) both;
+}
+.brief-strip .brief-sun {
+  width: 24px; height: 24px; border-radius: 50%;
+  flex: none;
+  display: grid; place-items: center;
+  background: #f9dcbd; color: #9b4b18;
+}
+.brief-strip .brief-sun svg { width: 14px; height: 14px; }
+.brief-text {
+  flex: 1;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #5c4a3b;
+  letter-spacing: .005em;
+}
+.brief-text b { color: #3d2d20; font-weight: 650; }
+.brief-text .brief-accent { color: var(--accent-deep); font-weight: 600; }
+.brief-close {
+  flex: none;
+  width: 24px; height: 24px;
+  border-radius: 7px;
+  display: grid; place-items: center;
+  color: #9a8672;
+  transition: background .15s ease, color .15s ease;
+}
+.brief-close:hover { background: rgba(151, 106, 68, .12); color: #5c4a3b; }
+.brief-close svg { width: 12px; height: 12px; }
+
+.section-head {
+  display: flex; align-items: center; gap: 7px;
+  margin: 13px 2px 7px;
+  min-height: 20px;
+}
+.section-head h2 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #67655d;
+  letter-spacing: .08em;
+}
+.section-head .count {
+  display: inline-grid; place-items: center;
+  min-width: 18px; height: 18px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #ece4d6;
+  color: #736f63;
+  font-size: 11px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.section-head .spacer { flex: 1; }
+.section-head .link-btn {
+  font-size: 11.5px; color: var(--muted);
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 4px; border-radius: 6px;
+  transition: color .15s ease;
+}
+.section-head .link-btn:hover { color: var(--accent-deep); }
+
+.task-list { display: flex; flex-direction: column; gap: 7px; }
+
+.task-card {
+  position: relative;
+  display: grid;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 3px 10px rgba(38, 35, 27, .035);
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease, background .18s ease;
+}
+.task-card:hover { border-color: #d9cebd; box-shadow: 0 6px 18px rgba(38, 35, 27, .07); }
+.task-card.focus-card {
+  grid-template-columns: 50px minmax(0, 1fr) auto;
+  gap: 15px;
+  padding: 15px 18px 14px 17px;
+  border-radius: 16px;
+  background:
+    radial-gradient(380px 140px at 0% 100%, rgba(230, 88, 47, .045), transparent 72%),
+    linear-gradient(180deg, #fffefa 0%, #fcf8f1 100%);
+  border-color: #e4d9c8;
+  box-shadow: 0 10px 28px rgba(41, 35, 25, .075), 0 2px 5px rgba(41, 35, 25, .04);
+}
+.task-card.focus-card::before {
+  content: "";
+  position: absolute;
+  left: 17px; right: 17px; top: 0;
+  height: 2px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, var(--accent) 0%, rgba(230, 88, 47, .35) 36%, transparent 72%);
+  opacity: .85;
+}
+.task-card.row-card {
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 9px 15px 9px 14px;
+  border-radius: 12px;
+  cursor: default;
+}
+.task-card.just-advanced { animation: advanceFlash .85s var(--ease-out) both; }
+.task-card.leaving { animation: taskLeave .32s var(--ease-out) both; }
+.task-card.enter-in { animation: taskEnter .38s var(--ease-out) both; }
+
+.task-main { min-width: 0; }
+.task-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.task-deal {
+  font-size: 12px;
+  color: #858176;
+  letter-spacing: .015em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.focus-card .task-deal { font-weight: 550; color: #8a7c6c; }
+.flow-tag {
+  flex: none;
+  font-size: 10.5px;
+  color: #8a7e6d;
+  padding: 1.5px 7px;
+  border-radius: 99px;
+  border: 1px solid #e9dfd0;
+  background: rgba(255, 253, 249, .65);
+  letter-spacing: .02em;
+}
+.task-action {
+  font-size: 16.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -.005em;
+  color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.focus-card .task-action {
+  margin-top: 2px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -.02em;
+}
+.row-card .task-action { font-size: 15.5px; }
+.row-card .task-top { gap: 9px; }
+.task-next {
+  display: flex; align-items: center; gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  color: #78766c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.focus-card .task-next {
+  margin-top: 7px;
+  font-size: 13px;
+  gap: 6px;
+  color: #5f5c52;
+}
+.task-next .next-k {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #8b6c54;
+  background: #f4eadc;
+  border-radius: 5px;
+  padding: 2px 6px;
+  letter-spacing: .03em;
+}
+.task-next .next-label { flex: none; color: #8d8578; }
+.task-next .next-arrow { flex: none; color: #b7a894; display: inline-flex; }
+.task-next .next-arrow svg { width: 12px; height: 12px; }
+.task-next .next-step {
+  font-weight: 650;
+  color: #3e3a32;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.task-next .next-time {
+  flex: none;
+  font-weight: 600;
+  color: var(--jade);
+  background: var(--jade-soft);
+  padding: 1.5px 7px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  letter-spacing: .01em;
+}
+.task-next .next-end {
+  font-weight: 650; color: var(--jade);
+  background: var(--jade-soft); padding: 1.5px 7px; border-radius: 99px; font-size: 11.5px;
+}
+.task-next .next-hint {
+  margin-left: 3px;
+  color: #aaa091;
+  font-size: 11px;
+  flex: none;
+}
+.task-next .sep { color: #c5b9a7; flex: none; }
+
+.task-side {
+  display: flex; flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+}
+.time-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  transition: background .16s ease, transform .14s ease, box-shadow .16s ease;
+}
+.time-chip svg { width: 11px; height: 11px; opacity: .8; }
+.time-chip:hover { transform: translateY(-1px); }
+.time-chip:active { transform: scale(.96); }
+.time-chip.overdue { background: var(--amber-soft); color: #96550e; box-shadow: inset 0 0 0 1px rgba(166, 106, 20, .16); }
+.time-chip.overdue:hover { background: #f4e3c8; }
+.time-chip.normal { background: #f4efe6; color: #57534a; }
+.time-chip.normal:hover { background: #ebe4d7; }
+.focus-card .time-chip { height: 27px; padding: 0 10px; font-size: 12px; }
+.due-sub {
+  font-size: 11px;
+  color: #928c80;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+.due-sub.overdue-sub { color: #a9661c; }
+
+/* Check circles */
+.check {
+  position: relative;
+  flex: none;
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  border: 1.6px solid #cbbfae;
+  background: #fffdf9;
+  color: transparent;
+  transition: border-color .17s ease, background .17s ease, color .17s ease, transform .16s var(--ease-spring), box-shadow .17s ease;
+}
+.check svg { width: 13px; height: 13px; }
+.check:hover {
+  border-color: var(--jade);
+  background: var(--jade);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(47, 108, 93, .28);
+}
+.check:active { transform: scale(.88); }
+.check.big {
+  width: 46px; height: 46px;
+  border-width: 1.8px;
+  border-color: #2c3a36;
+  background: #fffdf9;
+  color: #2c3a36;
+  box-shadow: 0 3px 10px rgba(31, 42, 40, .10);
+  align-self: center;
+}
+.check.big svg { width: 19px; height: 19px; opacity: .55; transition: opacity .17s ease; }
+.check.big::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(230, 88, 47, .42);
+  opacity: 0;
+  transform: scale(.86);
+  animation: haloPulse 2.7s ease-out infinite;
+  pointer-events: none;
+}
+.check.big:hover {
+  border-color: var(--jade);
+  background: var(--jade);
+  color: #fff;
+  box-shadow: 0 7px 18px rgba(47, 108, 93, .32);
+}
+.check.big:hover svg { opacity: 1; }
+.check.big:hover::after { animation-play-state: paused; opacity: 0; }
+.check.big:active { transform: scale(.9); }
+.check.big.done-pop { animation: donePop .42s var(--ease-spring); }
+.check.small { width: 23px; height: 23px; border-width: 1.5px; }
+.check.small svg { width: 11px; height: 11px; }
+.check.jade {
+  border-color: var(--jade); background: var(--jade); color: #fff;
+}
+
+/* Reminders */
+.reminder-list { display: flex; flex-direction: column; gap: 5px; }
+.reminder-row {
+  display: grid;
+  grid-template-columns: 23px 50px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 40px;
+  padding: 6px 14px 6px 13px;
+  border-radius: 11px;
+  background: rgba(255, 253, 249, .72);
+  border: 1px solid #ebe3d6;
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.reminder-row:hover { background: #fffdf9; border-color: #ddd2c0; box-shadow: 0 4px 12px rgba(38, 35, 27, .045); }
+.reminder-row.just-done { animation: reminderDone .36s var(--ease-out) both; }
+.rem-time {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: #3f3d36;
+  letter-spacing: .01em;
+  font-variant-numeric: tabular-nums;
+}
+.rem-title {
+  font-size: 13.5px;
+  color: #353c38;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rem-tag {
+  font-size: 10.5px;
+  color: #847a6b;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #f2ebdf;
+  white-space: nowrap;
+}
+.rem-tag.recur { color: #376658; background: #e6efe9; }
+
+.quick-add {
+  margin-top: 10px;
+  width: 100%;
+  height: 40px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px dashed #d4c8b5;
+  background: rgba(255, 253, 249, .4);
+  color: #8c887d;
+  font-size: 13px;
+  text-align: left;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.quick-add:hover { background: #fffdf9; border-color: #c2b49e; color: #57534a; }
+.quick-add .qa-plus {
+  width: 22px; height: 22px; border-radius: 7px;
+  display: grid; place-items: center;
+  background: #efe8dc; color: #6f6b61;
+  transition: background .16s ease, color .16s ease;
+}
+.quick-add:hover .qa-plus { background: var(--accent); color: #fff; }
+.quick-add .qa-plus svg { width: 12px; height: 12px; }
+.quick-add .kbd {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 10.5px;
+  color: #a8a092;
+  font-family: var(--font-mono);
+}
+.quick-add .kbd kbd {
+  font: inherit;
+  padding: 1.5px 5px;
+  border-radius: 5px;
+  border: 1px solid #e1d7c8;
+  background: #f7f1e7;
+  color: #8d8477;
+}
+
+/* ---------------- All view ---------------- */
+.page-head { padding: 0 2px; }
+.page-head .sub {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.all-list .task-card { cursor: pointer; }
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 30px 16px;
+  text-align: center;
+  color: #989183;
+  font-size: 12.5px;
+  background: rgba(255, 253, 249, .5);
+  border: 1px dashed #ded3c2;
+  border-radius: 13px;
+}
+.empty-state .big-emoji {
+  width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--jade-soft); color: var(--jade);
+}
+.empty-state .big-emoji svg { width: 18px; height: 18px; }
+.done-row {
+  display: flex; align-items: center; gap: 11px;
+  padding: 9px 14px;
+  border-radius: 11px;
+  background: rgba(255, 253, 249, .58);
+  border: 1px solid #ebe3d6;
+  min-height: 44px;
+}
+.done-row .done-check {
+  width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--jade); color: #fff;
+  flex: none;
+}
+.done-row .done-check svg { width: 11px; height: 11px; }
+.done-row .done-main { flex: 1; min-width: 0; }
+.done-row .done-title { font-size: 13px; color: #6c6c63; text-decoration: line-through; text-decoration-color: #b8ae9f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.done-row .done-sub { font-size: 11px; color: #999183; margin-top: 1px; }
+.done-row .done-tag { font-size: 10.5px; color: var(--jade); background: var(--jade-soft); padding: 2px 7px; border-radius: 99px; flex: none; }
+.done-row .restore-btn {
+  font-size: 11.5px; color: #7d776b; padding: 4px 8px; border-radius: 7px;
+  transition: background .15s ease, color .15s ease; flex: none;
+}
+.done-row .restore-btn:hover { background: #efe7da; color: var(--ink); }
+
+/* ---------------- Flows view ---------------- */
+.flows-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+}
+.flows-head .sub { max-width: 400px; }
+.flow-list { display: flex; flex-direction: column; gap: 9px; }
+.flow-card {
+  padding: 13px 16px 13px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 10px rgba(38, 35, 27, .035);
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.flow-card:hover { border-color: #d9cebd; box-shadow: 0 7px 20px rgba(38, 35, 27, .065); transform: translateY(-1px); }
+.flow-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.flow-title-wrap { min-width: 0; }
+.flow-card h3 {
+  margin: 0;
+  font-size: 15.5px; font-weight: 700; letter-spacing: -.005em;
+  display: flex; align-items: center; gap: 8px;
+  flex-wrap: wrap;
+}
+.flow-card h3 .flow-badge {
+  font-size: 10.5px; font-weight: 550; color: #8b7f6e;
+  background: #f2ebdf; border-radius: 99px; padding: 2px 7px;
+  letter-spacing: .02em;
+}
+.flow-meta { margin-top: 3px; font-size: 11.5px; color: #8d877a; letter-spacing: .01em; }
+.flow-edit-btn {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 29px; padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: #5c5a51;
+  font-size: 12px; font-weight: 550;
+  transition: background .15s ease, color .15s ease, border-color .15s ease, transform .14s ease;
+}
+.flow-edit-btn:hover { background: var(--ink); border-color: var(--ink); color: #fbf7ef; }
+.flow-edit-btn:active { transform: scale(.96); }
+.flow-edit-btn svg { width: 12px; height: 12px; }
+.flow-steps {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 4px;
+  margin-top: 11px;
+}
+.step-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 8px 4px 5px;
+  border-radius: 8px;
+  background: #f8f3eb;
+  border: 1px solid #ece3d5;
+  font-size: 12px; color: #3f3d36;
+  white-space: nowrap;
+  transition: background .16s ease, border-color .16s ease;
+}
+.flow-card:hover .step-pill { background: #faf5ee; border-color: #e7dccb; }
+.step-pill .n {
+  width: 17px; height: 17px;
+  display: grid; place-items: center;
+  border-radius: 5px;
+  background: #fffdf9;
+  border: 1px solid #e4d9c8;
+  color: #8e8474;
+  font-size: 10px; font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.step-pill .sname { font-weight: 550; }
+.step-pill .sdur {
+  font-size: 10.5px; color: #8e7f6b;
+  background: #f1e8d9; border-radius: 5px; padding: 1.5px 5px;
+  font-variant-numeric: tabular-nums;
+}
+.step-arrow { color: #c2b4a0; display: inline-flex; }
+.step-arrow svg { width: 11px; height: 11px; }
+.step-end {
+  font-size: 11px; color: var(--jade); font-weight: 600;
+  background: var(--jade-soft); padding: 4px 9px; border-radius: 8px;
+  white-space: nowrap;
+}
+.flow-empty {
+  padding: 30px 20px;
+  border: 1px dashed #d7cbb8;
+  border-radius: 14px;
+  text-align: center;
+  color: #8c8578;
+  font-size: 13px;
+  background: rgba(255, 253, 249, .5);
+}
+
+/* ---------------- Action toast ---------------- */
+.action-toast {
+  position: absolute;
+  z-index: 90;
+  left: 50%;
+  bottom: 16px;
+  width: max-content;
+  max-width: 690px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px 10px 12px;
+  border-radius: 14px;
+  background: #1f2a28;
+  color: #fbf7ef;
+  box-shadow: 0 18px 44px rgba(9, 22, 18, .42), inset 0 1px 0 rgba(255, 255, 255, .08);
+  transform: translate(-50%, 18px);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform .26s var(--ease-spring), opacity .2s ease;
+}
+.action-toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.action-toast .toast-ic {
+  flex: none;
+  width: 27px; height: 27px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--jade);
+  color: #fff;
+}
+.action-toast .toast-ic svg { width: 13px; height: 13px; }
+.action-toast .toast-txt { min-width: 0; }
+.action-toast .toast-title {
+  font-size: 12.5px; font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 480px;
+}
+.action-toast .toast-title .tstep { color: #ffc3a8; }
+.action-toast .toast-sub {
+  margin-top: 1px;
+  font-size: 11px; color: rgba(251, 247, 239, .62);
+  white-space: nowrap;
+  letter-spacing: .01em;
+}
+.action-toast .toast-undo {
+  flex: none;
+  height: 28px; padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px; font-weight: 600;
+  color: #ffd4bf;
+  background: rgba(255, 255, 255, .08);
+  transition: background .15s ease, color .15s ease;
+}
+.action-toast .toast-undo:hover { background: rgba(255, 255, 255, .16); color: #fff; }
+.action-toast .toast-timer {
+  flex: none;
+  width: 22px; height: 22px;
+  position: relative;
+  display: grid; place-items: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: rgba(251, 247, 239, .65);
+}
+.action-toast .toast-timer svg { position: absolute; inset: 0; width: 22px; height: 22px; transform: rotate(-90deg); }
+.action-toast .toast-timer circle { fill: none; stroke-width: 2; }
+.action-toast .toast-timer .ring-bg { stroke: rgba(255, 255, 255, .16); }
+.action-toast .toast-timer .ring-fg { stroke: #ffb58b; stroke-linecap: round; stroke-dasharray: 56.5; stroke-dashoffset: 0; }
+.action-toast .toast-timer span { position: relative; z-index: 1; }
+
+/* ---------------- Modal layer (flow editor) ---------------- */
+.modal-layer, .add-layer, .drawer-layer {
+  position: absolute;
+  z-index: 70;
+  top: 38px; left: 0; right: 0; bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(31, 42, 40, .34);
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+.modal-layer.open, .add-layer.open, .drawer-layer.open { opacity: 1; }
+.modal-layer[hidden], .add-layer[hidden], .drawer-layer[hidden] { display: none !important; }
+.flow-modal, .add-modal {
+  width: 628px;
+  max-width: calc(100% - 44px);
+  max-height: calc(100% - 26px);
+  display: flex;
+  flex-direction: column;
+  background: #fbf8f2;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, .55);
+  box-shadow: 0 30px 70px rgba(9, 22, 18, .36), 0 4px 12px rgba(9, 22, 18, .15);
+  transform: translateY(12px) scale(.985);
+  transition: transform .24s var(--ease-spring);
+  overflow: hidden;
+}
+.modal-layer.open .flow-modal, .add-layer.open .add-modal { transform: translateY(0) scale(1); }
+.flow-modal-head {
+  flex: none;
+  padding: 17px 20px 13px 22px;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+}
+.eyebrow {
+  display: block;
+  font-size: 10.5px; font-weight: 650;
+  color: #9a7c60;
+  letter-spacing: .12em;
+  margin-bottom: 4px;
+}
+.flow-name-input {
+  width: 100%;
+  min-width: 340px;
+  height: 36px;
+  margin-left: -7px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 19px; font-weight: 700;
+  letter-spacing: -.01em;
+  transition: background .15s ease, border-color .15s ease;
+}
+.flow-name-input:hover { background: #f4eee4; }
+.flow-name-input:focus { background: #fffdf9; border-color: #d7c8b3; outline: none; box-shadow: 0 0 0 3px rgba(230, 88, 47, .1); }
+.flow-modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 22px 4px; }
+.editor-hint {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin-bottom: 10px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: #fdf0e5;
+  border: 1px solid #f3dec9;
+  font-size: 11.5px; line-height: 1.45;
+  color: #77543a;
+}
+.editor-hint svg { width: 14px; height: 14px; margin-top: 1px; flex: none; color: #b46735; }
+.editor-hint b { color: #5b3c25; font-weight: 650; }
+.step-rows { display: flex; flex-direction: column; gap: 6px; }
+.step-edit-row {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) 98px auto auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 7px;
+  border-radius: 10px;
+  background: #fffdf9;
+  border: 1px solid #e9dfd0;
+  transition: border-color .15s ease, box-shadow .15s ease;
+  animation: rowIn .22s var(--ease-out) both;
+}
+.step-edit-row:focus-within { border-color: #cdbca5; box-shadow: 0 0 0 3px rgba(230, 88, 47, .08); }
+.step-num {
+  width: 23px; height: 23px;
+  display: grid; place-items: center;
+  border-radius: 7px;
+  background: #f2ebdf;
+  color: #817564;
+  font-size: 11px; font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.step-name-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 13.5px; font-weight: 550;
+  transition: background .15s ease, border-color .15s ease;
+}
+.step-name-input:hover { background: #f8f3ea; }
+.step-name-input:focus { outline: none; background: #fff; border-color: #dccfbc; }
+.duration-select {
+  height: 30px;
+  padding: 0 6px 0 9px;
+  border-radius: 7px;
+  border: 1px solid #e3d9c9;
+  background: #f9f4ec;
+  font-size: 12px; font-weight: 550;
+  color: #5b554a;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.duration-select:hover { background: #f4ede2; border-color: #d4c7b4; }
+.duration-select:focus { outline: none; border-color: #cbbba4; }
+.row-icon-btn {
+  width: 26px; height: 28px;
+  border-radius: 7px;
+  display: grid; place-items: center;
+  color: #8a8174;
+  transition: background .14s ease, color .14s ease, transform .12s ease;
+}
+.row-icon-btn svg { width: 12px; height: 12px; }
+.row-icon-btn:hover { background: #f1e9dc; color: var(--ink); }
+.row-icon-btn:active { transform: scale(.9); }
+.row-icon-btn.del:hover { background: #fae7df; color: #b14527; }
+.row-icon-btn[disabled] { opacity: .28; pointer-events: none; }
+.add-step-btn {
+  margin-top: 7px;
+  width: 100%;
+  height: 36px;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  border-radius: 9px;
+  border: 1px dashed #cfc2ae;
+  color: #756f63;
+  font-size: 12.5px; font-weight: 550;
+  background: transparent;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.add-step-btn:hover { background: #fffdf9; border-color: #b8a88f; color: var(--ink); }
+.add-step-btn svg { width: 12px; height: 12px; }
+.editor-note {
+  margin: 9px 2px 8px;
+  font-size: 11px; line-height: 1.5; color: #938b7e;
+}
+.editor-error {
+  margin: 0 0 8px;
+  font-size: 11.5px; color: #b14527;
+}
+.flow-modal-foot {
+  flex: none;
+  padding: 11px 20px 13px 22px;
+  display: flex; align-items: center; gap: 8px;
+  border-top: 1px solid #ece3d6;
+  background: #f8f3eb;
+}
+.flow-modal-foot .spacer { flex: 1; }
+.modal-close { margin-top: 2px; }
+
+/* ---------------- Add layer ---------------- */
+.add-layer { align-items: flex-start; padding-top: 42px; }
+.add-modal { width: 560px; padding: 0; }
+.add-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 16px 10px 22px;
+}
+.add-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.add-body { padding: 2px 22px 14px; }
+.add-title-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #dcd0be;
+  background: #fffdf9;
+  font-size: 14.5px;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.add-title-input::placeholder { color: #aba294; }
+.add-title-input:focus { outline: none; border-color: #c2ad91; box-shadow: 0 0 0 3px rgba(230, 88, 47, .09); }
+.mode-chips { display: flex; gap: 6px; margin-top: 11px; }
+.mode-chip {
+  flex: 1;
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #e2d8c8;
+  background: #faf6ef;
+  text-align: left;
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.mode-chip:hover { border-color: #cfc1ad; background: #fffdf9; }
+.mode-chip.selected { border-color: #2c3a36; background: #fffdf9; box-shadow: 0 0 0 2px rgba(31, 42, 40, .08); }
+.mode-chip .mc-ic {
+  width: 28px; height: 28px; border-radius: 8px;
+  display: grid; place-items: center; flex: none;
+  background: #f0e8db; color: #6f685c;
+}
+.mode-chip.selected .mc-ic { background: var(--ink); color: #fbf7ef; }
+.mode-chip .mc-ic svg { width: 14px; height: 14px; }
+.mode-chip .mc-txt b { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink); line-height: 1.3; }
+.mode-chip .mc-txt span { display: block; font-size: 10.5px; color: #8f8779; margin-top: 1px; }
+.add-fields { margin-top: 11px; padding: 10px 12px; border-radius: 10px; background: #f7f1e7; border: 1px solid #ece2d3; }
+.add-field-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #625d53; }
+.add-field-row + .add-field-row { margin-top: 8px; }
+.add-field-row label { width: 58px; flex: none; color: #8b8376; font-size: 11.5px; }
+.add-select, .add-time {
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid #dcd0bd;
+  background: #fffdf9;
+  padding: 0 8px;
+  font-size: 12px; font-weight: 550;
+  color: #4a463e;
+}
+.add-select.grow { flex: 1; }
+.add-time { width: 102px; font-family: var(--font-mono); }
+.add-preview {
+  margin-left: auto;
+  font-size: 11px; color: #8c7f6d;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.add-preview b { color: var(--jade); font-weight: 600; }
+.add-foot {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 16px 12px 22px;
+  border-top: 1px solid #ece3d6;
+  background: #f8f3eb;
+}
+.add-foot .hint { flex: 1; font-size: 11px; color: #9a9285; }
+.add-foot .hint kbd { font-family: var(--font-mono); font-size: 10px; border: 1px solid #ddd2c1; background: #fffdf9; border-radius: 4px; padding: 1px 4px; }
+
+/* ---------------- Settings drawer ---------------- */
+.drawer-layer { align-items: stretch; justify-content: flex-end; background: rgba(31, 42, 40, .32); }
+.settings-drawer {
+  width: 388px;
+  max-width: 86%;
+  height: 100%;
+  background: #fbf8f2;
+  border-left: 1px solid rgba(255, 255, 255, .6);
+  box-shadow: -22px 0 50px rgba(9, 22, 18, .22);
+  display: flex; flex-direction: column;
+  transform: translateX(26px);
+  transition: transform .26s var(--ease-out);
+}
+.drawer-layer.open .settings-drawer { transform: translateX(0); }
+.drawer-head {
+  flex: none;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 16px 13px 22px;
+  border-bottom: 1px solid #ece3d6;
+}
+.drawer-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.drawer-body { flex: 1; overflow-y: auto; padding: 6px 10px 16px; }
+.set-group-label {
+  margin: 14px 12px 7px;
+  font-size: 10.5px; font-weight: 650; color: #9b8d7b; letter-spacing: .1em;
+}
+.set-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  transition: background .15s ease;
+}
+.set-row:hover { background: #f3ecdf; }
+.set-row + .set-row { margin-top: 2px; }
+.set-text b { display: block; font-size: 13px; font-weight: 600; color: #323b37; line-height: 1.35; }
+.set-text span { display: block; margin-top: 2px; font-size: 11px; line-height: 1.45; color: #8f8779; }
+.switch {
+  flex: none;
+  position: relative;
+  width: 38px; height: 22px;
+  border-radius: 99px;
+  background: #d6cbbb;
+  transition: background .2s ease;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: #fffdf9;
+  box-shadow: 0 1px 3px rgba(31, 42, 40, .25);
+  transition: transform .22s var(--ease-spring), width .18s ease;
+}
+.switch[aria-checked="true"] { background: var(--jade); }
+.switch[aria-checked="true"]::after { transform: translateX(16px); }
+.switch:active::after { width: 21px; }
+.switch[aria-checked="true"]:active::after { transform: translateX(13px); }
+.drawer-foot {
+  flex: none;
+  padding: 11px 22px 14px;
+  border-top: 1px solid #ece3d6;
+  background: #f8f3eb;
+  font-size: 11px; color: #92897b; line-height: 1.5;
+}
+.drawer-foot b { color: #6c665b; font-weight: 600; }
+
+/* ---------------- Tray popover & system notification ---------------- */
+.tray-pop {
+  position: absolute;
+  z-index: 65;
+  right: 96px; bottom: calc(var(--taskbar-h) + 8px);
+  width: 274px;
+  padding: 13px 14px 12px;
+  border-radius: 13px;
+  background: rgba(251, 248, 242, .97);
+  border: 1px solid rgba(255, 255, 255, .65);
+  box-shadow: 0 20px 46px rgba(9, 22, 18, .32);
+  opacity: 0;
+  transform: translateY(8px) scale(.97);
+  transform-origin: bottom right;
+  pointer-events: none;
+  transition: opacity .2s ease, transform .22s var(--ease-out);
+}
+.tray-pop.show { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+.tray-pop .tp-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 650; color: #2e3834; }
+.tray-pop .tp-head .app-glyph { width: 22px; height: 22px; border-radius: 6px; font-size: 12px; }
+.tray-pop .tp-text { margin: 7px 0 10px; font-size: 11.5px; line-height: 1.55; color: #7d7568; }
+.tray-pop .tp-actions { display: flex; gap: 6px; }
+.tray-pop .tp-actions .btn { flex: 1; height: 30px; font-size: 12px; padding: 0 8px; }
+
+.sys-toast {
+  position: absolute;
+  z-index: 66;
+  right: 16px; bottom: calc(var(--taskbar-h) + 14px);
+  width: 352px;
+  padding: 13px 14px 11px;
+  border-radius: 13px;
+  background: rgba(251, 249, 245, .93);
+  border: 1px solid rgba(255, 255, 255, .7);
+  box-shadow: 0 24px 54px rgba(8, 24, 19, .36), 0 2px 7px rgba(8, 24, 19, .16);
+  backdrop-filter: blur(30px) saturate(1.25);
+  -webkit-backdrop-filter: blur(30px) saturate(1.25);
+  color: #24312d;
+  transform: translateX(24px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .26s ease, transform .34s var(--ease-out);
+}
+.sys-toast.show { opacity: 1; transform: translateX(0); pointer-events: auto; }
+.sys-toast-head { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #827b6f; }
+.sys-toast-head .app-glyph { width: 18px; height: 18px; border-radius: 5px; font-size: 10px; }
+.sys-toast-head .st-app { font-weight: 650; color: #3d4642; font-size: 11.5px; }
+.sys-toast-head .st-time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.sys-toast-title { margin: 8px 0 0; font-size: 13px; font-weight: 700; line-height: 1.4; letter-spacing: -.005em; }
+.sys-toast-body { margin: 3px 0 0; font-size: 11.5px; line-height: 1.55; color: #656a62; }
+.sys-toast-body b { color: #9b541f; font-weight: 650; }
+.sys-toast-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.sys-toast-actions .st-btn {
+  height: 27px; padding: 0 10px; border-radius: 7px;
+  font-size: 11.5px; font-weight: 600;
+  background: var(--ink); color: #fbf7ef;
+  transition: background .15s ease, transform .14s ease;
+}
+.sys-toast-actions .st-btn:hover { background: #2e3a36; }
+.sys-toast-actions .st-btn:active { transform: scale(.96); }
+.sys-toast-actions .st-btn.plain { background: transparent; color: #5f665f; }
+.sys-toast-actions .st-btn.plain:hover { background: rgba(31, 42, 40, .08); }
+.sys-toast-close { margin-left: auto; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; color: #8a8478; transition: background .15s ease; }
+.sys-toast-close:hover { background: rgba(31, 42, 40, .08); }
+.sys-toast-close svg { width: 11px; height: 11px; }
+
+/* ---------------- Annotation mode ---------------- */
+.anno-panel {
+  position: fixed;
+  z-index: 80;
+  top: 0; right: 0; bottom: 0;
+  width: var(--anno-w);
+  display: none;
+  flex-direction: column;
+  background: #f4eee3;
+  border-left: 1px solid #dccfbb;
+  box-shadow: -18px 0 46px rgba(8, 24, 20, .16);
+}
+body.anno-mode .anno-panel { display: flex; }
+.anno-head {
+  flex: none;
+  padding: 20px 24px 12px;
+  border-bottom: 1px solid #e2d7c6;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+}
+.anno-head h2 {
+  margin: 0;
+  font-size: 17px; font-weight: 700; letter-spacing: -.01em; color: #2a3531;
+  display: flex; align-items: center; gap: 8px;
+}
+.anno-head h2 .anno-ic {
+  width: 24px; height: 24px; border-radius: 7px;
+  display: grid; place-items: center;
+  background: var(--accent); color: #fff;
+}
+.anno-head h2 .anno-ic svg { width: 13px; height: 13px; }
+.anno-head p { margin: 6px 0 0; font-size: 11.5px; line-height: 1.55; color: #877d6d; }
+.anno-exit {
+  flex: none;
+  height: 29px; padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid #d4c5af;
+  font-size: 11.5px; font-weight: 600; color: #5a554c;
+  background: #fbf8f2;
+  display: inline-flex; align-items: center; gap: 5px;
+  transition: background .15s ease, border-color .15s ease;
+  white-space: nowrap;
+}
+.anno-exit:hover { background: #fffdf9; border-color: #bfae95; }
+.anno-cards {
+  flex: 1; overflow-y: auto;
+  padding: 12px 14px 24px 22px;
+  display: flex; flex-direction: column; gap: 8px;
+  scrollbar-width: thin; scrollbar-color: #cfc1ad transparent;
+}
+.anno-card {
+  position: relative;
+  padding: 10px 12px 10px 38px;
+  border-radius: 11px;
+  background: #fbf8f2;
+  border: 1px solid #e5dbcb;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.anno-card:hover { border-color: #cdbca5; background: #fffdf9; }
+.anno-card.highlight { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(230, 88, 47, .12); }
+.anno-card .anno-num {
+  position: absolute;
+  left: 10px; top: 10px;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10.5px; font-weight: 700;
+  display: grid; place-items: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(230, 88, 47, .28);
+}
+.anno-card h3 { margin: 0 0 3px; font-size: 12.5px; font-weight: 700; color: #2e3834; letter-spacing: .005em; }
+.anno-card p { margin: 0; font-size: 11.2px; line-height: 1.58; color: #6e675b; }
+.anno-card p + p { margin-top: 3px; }
+.anno-card .a-k {
+  display: inline-block;
+  font-size: 10px; font-weight: 650; color: #8d6a4e;
+  background: #f4e8d8;
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-right: 4px;
+  vertical-align: 1px;
+  letter-spacing: .03em;
+}
+.anno-card .a-k.motion { color: #2f6c5d; background: #e4efe9; }
+.anno-links {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  display: none;
+}
+body.anno-mode .anno-links { display: block; }
+body.anno-mode .proto-tools { display: none; }
+body.anno-mode .stage { right: var(--anno-w); top: 18px; }
+body.anno-mode .taskbar { right: var(--anno-w); }
+.anno-anchor {
+  outline: 1.5px dashed rgba(230, 88, 47, .95);
+  outline-offset: 4px;
+  border-radius: 9px;
+}
+.anno-anchor.fill-outline {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(230, 88, 47, .95), 0 0 0 6px rgba(230, 88, 47, .13) !important;
+  border-radius: 12px;
+}
+
+/* ---------------- Keyframes ---------------- */
+@keyframes dotPulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 181, 139, .5); }
+  70% { box-shadow: 0 0 0 8px rgba(255, 181, 139, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 181, 139, 0); }
+}
+@keyframes haloPulse {
+  0% { opacity: .0; transform: scale(.84); }
+  28% { opacity: .8; }
+  70% { opacity: 0; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.1); }
+}
+@keyframes donePop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.14); background: var(--jade); border-color: var(--jade); color: #fff; }
+  100% { transform: scale(1); }
+}
+@keyframes advanceFlash {
+  0% { box-shadow: 0 0 0 0 rgba(47, 108, 93, .42), inset 0 0 0 999px rgba(47, 108, 93, .12); }
+  55% { box-shadow: 0 0 0 6px rgba(47, 108, 93, 0), inset 0 0 0 999px rgba(47, 108, 93, 0); }
+  100% { box-shadow: 0 3px 10px rgba(38, 35, 27, .035), inset 0 0 0 999px rgba(47, 108, 93, 0); }
+}
+@keyframes taskLeave {
+  0% { opacity: 1; transform: translateX(0) scale(1); }
+  100% { opacity: 0; transform: translateX(18px) scale(.97); }
+}
+@keyframes taskEnter {
+  0% { opacity: 0; transform: translateY(6px) scale(.99); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes reminderDone {
+  0% { opacity: 1; transform: translateX(0); background: #fffdf9; }
+  45% { background: var(--jade-soft); }
+  100% { opacity: 0; transform: translateX(16px); }
+}
+@keyframes briefIn {
+  0% { opacity: 0; transform: translateY(-5px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes viewIn {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes rowIn {
+  0% { opacity: 0; transform: translateY(-4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes toastIn {
+  0% { opacity: 0; transform: translate(-50%, 16px); }
+  100% { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes pulseBadge {
+  0% { box-shadow: 0 0 0 0 rgba(230, 88, 47, .4); }
+  100% { box-shadow: 0 0 0 10px rgba(230, 88, 47, 0); }
+}
+
+@media (max-width: 900px) {
+  .proto-hint { display: none; }
+  .proto-tools { justify-content: flex-end; }
+  .anno-panel { width: min(380px, 88vw); }
+  :root { --anno-w: min(380px, 88vw); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+  }
+}
+
+/* Annotation screenshot helpers */
+body.no-chrome .proto-tools { display: none !important; }
+body.no-chrome .stage { top: 18px; }
+body.static-shot .check.big::after { animation: none; opacity: 0; }
+
+/* ---------------- Additional utility styles ---------------- */
+.mini-hint {
+  font-size: 11px;
+  color: #a49b8c;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+.editor-hint + .step-rows .step-edit-row:first-child .step-num { background: var(--ink); color: #fbf7ef; }
+.reminder-empty {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 40px;
+  border-radius: 11px;
+  border: 1px dashed #ddd2c1;
+  color: #a0988a;
+  font-size: 12px;
+  background: rgba(255, 253, 249, .35);
+}
+.empty-state.compact { padding: 17px 16px; flex-direction: row; justify-content: center; gap: 9px; }
+.empty-state.compact .big-emoji { width: 26px; height: 26px; }
+.empty-state.compact .big-emoji svg { width: 13px; height: 13px; }
+.add-first-step {
+  flex: 1;
+  font-size: 12px; font-weight: 600; color: #3d3a33;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.add-first-step b { color: var(--jade); font-weight: 600; margin-left: 4px; }
+.add-empty-flows { font-size: 12px; color: #a15a36; line-height: 1.5; }
+.set-static-tag {
+  flex: none;
+  font-size: 10.5px; font-weight: 600; color: var(--jade);
+  background: var(--jade-soft);
+  padding: 3px 8px;
+  border-radius: 99px;
+}
+.time-pop {
+  position: fixed;
+  z-index: 220;
+  width: 224px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #fffdf9;
+  border: 1px solid #e1d6c5;
+  box-shadow: 0 18px 42px rgba(9, 22, 18, .24), 0 2px 6px rgba(9, 22, 18, .08);
+  animation: timePopIn .17s var(--ease-out) both;
+}
+.time-pop::before {
+  content: "调整到期时间";
+  display: block;
+  padding: 4px 8px 5px;
+  font-size: 10px; font-weight: 650; color: #9b8d7b; letter-spacing: .08em;
+}
+.time-pop button {
+  width: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 9px;
+  border-radius: 8px;
+  font-size: 12px; font-weight: 550; color: #37413d;
+  text-align: left;
+  transition: background .14s ease, color .14s ease;
+}
+.time-pop button:hover { background: #f4ede1; color: var(--ink); }
+.time-pop button span { font-size: 10.5px; color: #9a9081; font-weight: 500; }
+.time-pop button:hover span { color: #7d7262; }
+@keyframes timePopIn {
+  0% { opacity: 0; transform: translateY(-4px) scale(.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.anno-card { scroll-margin-top: 10px; }
+
+/* ============================================================
+   桌面待办卡片 & 系统托盘待办卡片
+   ============================================================ */
+/* 主窗口与桌面卡片同屏：窗口让出左侧 352px */
+body.has-desk-card:not(.anno-mode):not(.win-max) .stage { left: 352px; }
+.stage { transition: left .28s var(--ease-out), right .28s var(--ease-out); }
+body.tray-preview .desk-card { display: none !important; }
+
+/* 图钉按钮（主窗口右上角） */
+.pin-btn.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px rgba(230, 88, 47, .18);
+}
+.pin-btn.active:hover { background: #fbe1d5; }
+
+/* 托盘角标：未完成事项数 */
+.tray-app .tray-count {
+  position: absolute;
+  right: -3px; top: -3px;
+  min-width: 15px; height: 15px;
+  padding: 0 3px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: #fff;
+  font: 700 8.5px/15px var(--font-mono);
+  text-align: center;
+  letter-spacing: 0;
+  box-shadow: 0 0 0 1.5px #f7f2e9;
+  pointer-events: none;
+}
+.tray-app .tray-count[hidden] { display: none; }
+.tray-app.active, #trayChevron.active { background: rgba(255, 255, 255, .66); }
+
+/* 卡片共用外观 */
+.dk-card {
+  flex-direction: column;
+  box-sizing: border-box;
+  color: #26312d;
+  font-family: var(--font-ui);
+  padding: 15px 14px 12px;
+  border-radius: 18px;
+  background: linear-gradient(162deg, rgba(253, 250, 244, .965) 0%, rgba(247, 241, 232, .935) 100%);
+  border: 1px solid rgba(255, 255, 255, .74);
+  box-shadow:
+    0 30px 70px rgba(6, 22, 18, .36),
+    0 8px 22px rgba(6, 22, 18, .18),
+    0 0 0 1px rgba(15, 34, 29, .10);
+  backdrop-filter: blur(22px) saturate(1.14);
+  -webkit-backdrop-filter: blur(22px) saturate(1.14);
+}
+.desk-card {
+  position: absolute;
+  z-index: 14;
+  left: 26px;
+  top: calc(var(--proto-top) + 18px);
+  width: 336px;
+  display: none;
+  animation: dkCardIn .42s var(--ease-out) both;
+}
+body.no-chrome .desk-card { top: 18px; }
+body.has-desk-card:not(.anno-mode):not(.win-max) .desk-card { display: flex; }
+
+.tray-card {
+  position: absolute;
+  z-index: 60;
+  right: 14px;
+  bottom: calc(var(--taskbar-h) + 10px);
+  width: 376px;
+  max-height: min(580px, calc(100vh - var(--taskbar-h) - 26px));
+  display: flex;
+  transform-origin: bottom right;
+  opacity: 0;
+  transform: translateY(10px) scale(.96);
+  pointer-events: none;
+  transition: opacity .2s ease, transform .24s var(--ease-out), right .28s var(--ease-out);
+}
+.tray-card.show { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+
+/* 卡片头 */
+.dk-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 3px 10px;
+}
+.dk-head .app-glyph {
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  font-size: 14px;
+  box-shadow: 0 4px 10px rgba(15, 34, 29, .2);
+}
+.dk-title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 7px; }
+.dk-title b {
+  font-family: var(--font-display);
+  font-size: 20px; font-weight: 700;
+  color: var(--ink);
+  line-height: 1;
+  letter-spacing: .02em;
+}
+.dk-title span {
+  font-size: 11px;
+  color: #948a7b;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.dk-pin {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 24px; padding: 0 8px;
+  border: 0;
+  font-family: inherit;
+  border-radius: 99px;
+  background: var(--jade-soft);
+  color: var(--jade);
+  font-size: 10.5px; font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s ease, transform .15s var(--ease-out);
+}
+.dk-pin:hover { background: #d5e8e0; }
+.dk-pin:active { transform: scale(.95); }
+.dk-pin svg { width: 12px; height: 12px; }
+.dk-close {
+  flex: none;
+  width: 26px; height: 26px;
+  border-radius: 8px;
+  display: grid; place-items: center;
+  color: #8e8576;
+  transition: background .15s ease, color .15s ease;
+}
+.dk-close:hover { background: rgba(31, 42, 40, .08); color: var(--ink); }
+.dk-close svg { width: 11px; height: 11px; }
+
+/* 摘要行 */
+.dk-summary {
+  flex: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 0 4px 9px;
+  margin-bottom: 9px;
+  border-bottom: 1px solid rgba(224, 214, 199, .72);
+  font-size: 11px;
+  color: #8b8172;
+  white-space: nowrap;
+}
+.dk-summary > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dk-sort {
+  flex: none;
+  font-size: 10px; font-weight: 650;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 2px 7px;
+  border-radius: 99px;
+  letter-spacing: .02em;
+}
+
+/* 卡片内清单 */
+.dk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1px 1px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: #d9cdbb transparent;
+}
+.desk-card .dk-list { max-height: 392px; }
+.tray-card .dk-list { max-height: 344px; }
+.dk-task {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 9px 10px 9px 10px;
+  border-radius: 13px;
+  background: rgba(255, 253, 249, .82);
+  border: 1px solid rgba(231, 223, 210, .9);
+  transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
+}
+.dk-task:hover { border-color: #ded2c0; box-shadow: 0 5px 14px rgba(9, 22, 18, .07); }
+.dk-task .check { width: 28px; height: 28px; align-self: start; margin-top: 2px; }
+.dk-task .check.big { width: 46px; height: 46px; margin-top: 0; }
+.dk-task.is-first {
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 11px;
+  padding: 14px 13px 12px 11px;
+  background: linear-gradient(180deg, #fffdf9 0%, #fdf8ef 100%);
+  border-color: #e7d6c2;
+  box-shadow: 0 10px 26px rgba(9, 22, 18, .09);
+}
+.dk-task.is-first::before {
+  content: "";
+  position: absolute;
+  left: 12px; right: 12px; top: 0;
+  height: 2.5px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, var(--accent), #f3a878 55%, rgba(243, 168, 120, 0));
+}
+.dk-task.is-just { animation: dkTaskIn .46s var(--ease-out) both; }
+.dk-main { min-width: 0; }
+.dk-task-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dk-rank {
+  flex: none;
+  display: inline-flex; align-items: center;
+  height: 17px; padding: 0 5px;
+  border-radius: 5px;
+  background: #f1e9dc;
+  color: #7d6f5d;
+  font: 700 9.5px/1 var(--font-mono);
+  letter-spacing: .04em;
+}
+.dk-task.is-first .dk-rank { background: var(--accent); color: #fff; box-shadow: 0 2px 6px rgba(230, 88, 47, .25); }
+.dk-deal {
+  flex: 1; min-width: 0;
+  font-size: 10.5px;
+  color: #958b7c;
+  letter-spacing: .01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dk-task .time-chip {
+  flex: none;
+  height: 21px;
+  padding: 0 7px;
+  margin: 0;
+  font-size: 9.5px;
+  border-radius: 7px;
+}
+.dk-task.is-first .time-chip { height: 23px; padding: 0 8px; font-size: 10px; }
+.dk-step {
+  margin-top: 4px;
+  font-size: 14.5px; font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -.005em;
+  color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dk-task.is-first .dk-step {
+  margin-top: 5px;
+  font-size: 19.5px; font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -.012em;
+}
+.dk-next {
+  display: flex; align-items: center; gap: 5px;
+  min-width: 0;
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: #8c8273;
+  white-space: nowrap;
+}
+.dk-task.is-first .dk-next { margin-top: 6px; font-size: 11.5px; }
+.dk-next-label { flex: none; font-size: 10px; color: #9d9384; }
+.dk-next b {
+  min-width: 0;
+  font-weight: 600;
+  color: var(--jade);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.dk-next b.dk-end { color: var(--jade); }
+.dk-give {
+  flex: none;
+  display: inline-flex; align-items: center;
+  height: 18px; padding: 0 6px;
+  border-radius: 6px;
+  background: var(--jade-soft);
+  color: var(--jade);
+  font-size: 9.5px; font-weight: 650;
+}
+.dk-due {
+  flex: none;
+  margin-left: auto;
+  font-size: 9.5px;
+  color: #a79c8d;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+}
+.dk-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 24px 12px;
+  text-align: center;
+  background: rgba(255, 253, 249, .55);
+  border: 1px dashed #ddd2c1;
+  border-radius: 13px;
+}
+.dk-empty b { font-size: 13px; color: #3d4641; }
+.dk-empty span { font-size: 10.5px; color: #9c9282; }
+
+/* 底部手势提示 */
+.dk-foot {
+  flex: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 10px;
+  padding: 9px 4px 0;
+  border-top: 1px solid rgba(224, 214, 199, .72);
+  font-size: 10px;
+  color: #948a7b;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+.dk-foot b { color: #4f5953; font-weight: 650; }
+
+/* 托盘中高亮图标、桌面卡片选中态 */
+.desk-card, .tray-card { cursor: default; }
+@keyframes dkCardIn {
+  0% { opacity: 0; transform: translateY(-8px) scale(.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes dkTaskIn {
+  0% { opacity: 0; transform: translateY(7px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* Toast 现在属于桌面层：主窗口收起、桌面卡片/托盘卡片里操作时也可见 */
+.action-toast {
+  position: absolute;
+  z-index: 96;
+  bottom: calc(var(--taskbar-h) + 16px);
+  max-width: min(690px, calc(100vw - 32px));
+}
+body.anno-mode .action-toast { left: calc((100vw - var(--anno-w)) / 2); }
+
+/* 标注场景：桌面卡片 / 托盘卡片 */
+body.anno-mode.scene-desktop .stage,
+body.anno-mode.scene-tray .stage { opacity: 0; pointer-events: none; }
+body.anno-mode.scene-desktop .desk-card {
+  display: flex;
+  position: absolute;
+  left: 72px;
+  top: 84px;
+  width: 408px;
+  z-index: 15;
+}
+body.anno-mode.scene-desktop .desk-list,
+body.anno-mode.scene-desktop .desk-card .dk-list { max-height: 430px; }
+body.anno-mode.scene-desktop .desk-card .dk-step { font-size: 21px; }
+body.anno-mode.scene-tray .tray-card {
+  right: calc(var(--anno-w) + 18px);
+  bottom: calc(var(--taskbar-h) + 12px);
+  width: 388px;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+body.anno-mode.scene-tray .desk-card { display: none !important; }
+body.anno-mode.scene-desktop .anno-anchor,
+body.anno-mode.scene-tray .anno-anchor { outline-offset: 5px; }
+body.anno-mode.scene-desktop .tray-card { display: none; }
+
+@media (max-width: 1180px) {
+  .proto-hint { display: none; }
+  .proto-tools { justify-content: flex-end; }
+}
+
+</style>
+</head>
+<body>
+<!-- Icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-min" viewBox="0 0 24 24"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 24 24"><rect x="4.5" y="8" width="11" height="11" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 8V6.2c0-.7.5-1.2 1.2-1.2h8.1c.7 0 1.2.5 1.2 1.2v8.1c0 .7-.5 1.2-1.2 1.2H16" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V5.2c0-.6.5-1.1 1.1-1.1h2.8c.6 0 1.1.5 1.1 1.1V7M6.5 7l.8 11.4c0 .8.7 1.4 1.5 1.4h6.4c.8 0 1.5-.6 1.5-1.4L17.5 7M10 11v5M14 11v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4.2l10.6-10.6-4.2-4.2L4 15.8V20Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m13 6.8 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.4V12l3.2 1.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15L6 16.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><circle cx="5.5" cy="6.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="18.5" cy="17.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7.7 6.5h4.3a3 3 0 0 1 3 3v5a3 3 0 0 0 3 3h-.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 3.5 20 6.5l-3 3M20 6.5H8a4 4 0 0 0-4 4v.8M7 20.5l-3-3 3-3M4 17.5h12a4 4 0 0 0 4-4v-.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.8v5.4M12 7.7v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-start" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1" fill="currentColor"/><rect x="13" y="4" width="7" height="7" rx="1" fill="currentColor"/><rect x="4" y="13" width="7" height="7" rx="1" fill="currentColor"/><rect x="13" y="13" width="7" height="7" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.8 15.8 4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.2c0-.7.6-1.2 1.3-1.2h4l1.8 2h7.6c.7 0 1.3.6 1.3 1.3v8c0 .7-.6 1.2-1.3 1.2H4.8c-.7 0-1.3-.6-1.3-1.2V7.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="12" cy="12" rx="3.7" ry="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.7 12h16.6" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M4 9.5a12.5 12.5 0 0 1 16 0M7 13a8 8 0 0 1 10 0M10 16.4a3.5 3.5 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="19" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5h3.4L12 5.8v12.4l-4.6-3.7H4V9.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15.2 9.2a4 4 0 0 1 0 5.6M17.7 6.8a7.3 7.3 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3.5 19h17L12 4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9.5v4.4M12 16.5v.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9l5.6 2-5.6 2-1.9 5.5L10.1 13 4.5 11l5.6-2L12 3.5Z" fill="currentColor"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4.5 7 7.5 6 7.5-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3.5 19 11l-6.2 1.7L10 19 5 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3.8h6l-.7 5.4 3.2 2.9v1.7H6.5v-1.7l3.2-2.9L9 3.8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 13.8v6.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="desktop" id="desktop">
+  <div class="wallpaper" aria-hidden="true">
+    <span class="veil"></span><span class="grain"></span>
+  </div>
+
+  <!-- prototype chrome -->
+  <div class="proto-tools" id="protoTools">
+    <div class="proto-hint"><span class="pulse-dot"></span><span>可点击原型 · 试试点任务左边的大圆圈</span></div>
+    <div class="proto-btns">
+      <button class="proto-btn" id="btnPreviewDesk" title="预览钉在桌面上的今日卡片"><svg class="i"><use href="#i-pin"/></svg>桌面卡片</button>
+      <button class="proto-btn" id="btnPreviewTray" title="预览单击托盘图标弹出的待办卡片"><svg class="i"><use href="#i-list"/></svg>托盘卡片</button>
+      <button class="proto-btn" id="btnPreviewNotify" title="预览每天第一次打开时的系统通知"><svg class="i"><use href="#i-bell"/></svg>通知预览</button>
+      <button class="proto-btn" id="btnReset" title="恢复初始演示状态"><svg class="i"><use href="#i-repeat"/></svg>重置</button>
+      <button class="proto-btn strong" id="btnAnnot" title="显示虚线标注和操作说明"><svg class="i"><use href="#i-flow"/></svg>交互标注</button>
+    </div>
+  </div>
+
+  <!-- 钉在桌面上的今日待办卡片 -->
+  <aside class="dk-card desk-card" id="deskCard" aria-label="桌面今日待办卡片">
+    <div class="dk-head">
+      <span class="app-glyph small">流</span>
+      <div class="dk-title"><b>今天</b><span>10月24日 · 周五</span></div>
+      <button class="dk-pin" id="deskUnpin" type="button" title="从桌面取消卡片"><svg class="i"><use href="#i-pin"/></svg>钉在桌面</button>
+    </div>
+    <div class="dk-summary"><span id="deskSummary"></span><span class="dk-sort">最急优先</span></div>
+    <div class="dk-list" id="deskList"></div>
+    <div class="dk-foot"><span><b>点圆圈</b>完成当前步骤</span><span><b>双击卡片</b>打开主窗口</span></div>
+  </aside>
+
+  <div class="stage" id="stage">
+    <div class="win-fit" id="winFit">
+      <div class="app-window" id="appWindow">
+
+        <!-- titlebar -->
+        <header class="titlebar" id="titlebar">
+          <div class="tb-left">
+            <span class="app-glyph small">流</span>
+            <span class="tb-name">流转</span>
+            <span class="tb-sub">销售流程待办</span>
+          </div>
+          <div class="tb-right">
+            <span class="save-state"><i></i><span id="saveStateText">已保存到本机</span></span>
+            <div class="win-controls" data-anno="1">
+              <button class="win-btn" id="btnMin" aria-label="最小化" title="最小化"><svg class="i"><use href="#i-min"/></svg></button>
+              <button class="win-btn" id="btnMax" aria-label="最大化" title="最大化"><svg class="i" id="maxIcon"><use href="#i-max"/></svg></button>
+              <button class="win-btn close" id="btnClose" aria-label="关闭到托盘" title="关闭窗口（留在托盘继续提醒）"><svg class="i"><use href="#i-x"/></svg></button>
+            </div>
+          </div>
+        </header>
+
+        <!-- appbar -->
+        <div class="appbar">
+          <nav class="tabs" data-anno="2" role="tablist" aria-label="主导航">
+            <button class="tab active" data-tab="today" role="tab" aria-selected="true">今天</button>
+            <button class="tab" data-tab="all" role="tab" aria-selected="false">全部</button>
+            <button class="tab" data-tab="flows" role="tab" aria-selected="false">流程</button>
+          </nav>
+          <div class="appbar-right">
+            <button class="icon-btn pin-btn" id="btnPinDesk" title="钉到桌面（显示今日卡片）" aria-label="钉到桌面" aria-pressed="true"><svg class="i"><use href="#i-pin"/></svg></button>
+            <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置"><svg class="i"><use href="#i-gear"/></svg></button>
+            <button class="btn primary small" id="btnNew" title="新建任务（Ctrl + N）"><svg class="i"><use href="#i-plus"/></svg>新建</button>
+          </div>
+        </div>
+
+        <!-- content views -->
+        <main class="content" id="content">
+          <section class="view" id="view-today" role="tabpanel" aria-label="今天">
+            <div class="col">
+              <div class="today-head">
+                <h1>今天 <span class="head-date">10月24日 · 周五</span></h1>
+                <div class="today-counts" id="todayCounts"></div>
+              </div>
+
+              <div class="brief-strip" id="briefStrip" data-anno="4">
+                <span class="brief-sun"><svg class="i"><use href="#i-sun"/></svg></span>
+                <div class="brief-text" id="briefText"></div>
+                <button class="brief-close" id="briefClose" aria-label="收起今日简报" title="收起"><svg class="i"><use href="#i-x"/></svg></button>
+              </div>
+
+              <div class="section-head">
+                <h2>要推进的</h2><span class="count" id="taskCount">0</span>
+                <span class="spacer"></span>
+                <span class="mini-hint">点圆圈 = 完成当前步骤</span>
+              </div>
+
+              <div id="focusSlot"></div>
+              <div class="task-list" id="rowTasks"></div>
+
+              <div class="section-head" id="reminderHead">
+                <h2>今天的提醒</h2><span class="count" id="reminderCount">0</span>
+                <span class="spacer"></span>
+                <span class="mini-hint">到点会弹出系统通知</span>
+              </div>
+              <div class="reminder-list" id="reminderList"></div>
+
+              <button class="quick-add" id="quickAddBtn" title="添加任务或提醒（Ctrl + N）">
+                <span class="qa-plus"><svg class="i"><use href="#i-plus"/></svg></span>
+                <span>添加任务或提醒，回车保存</span>
+                <span class="kbd"><kbd>Ctrl</kbd><span>+</span><kbd>N</kbd></span>
+              </button>
+            </div>
+          </section>
+
+          <section class="view" id="view-all" role="tabpanel" aria-label="全部" hidden>
+            <div class="col">
+              <div class="page-head">
+                <h1>全部</h1>
+                <p class="sub">所有进行中的事。点左边圆圈一样可以直接推进，不用先回到「今天」。</p>
+              </div>
+              <div class="section-head">
+                <h2>进行中</h2><span class="count" id="allActiveCount">0</span>
+              </div>
+              <div class="task-list" id="allActiveList"></div>
+              <div class="section-head" style="margin-top:18px">
+                <h2>已完成</h2><span class="count" id="allDoneCount">0</span>
+              </div>
+              <div class="task-list" id="allDoneList"></div>
+            </div>
+          </section>
+
+          <section class="view" id="view-flows" role="tabpanel" aria-label="流程" hidden>
+            <div class="col">
+              <div class="flows-head">
+                <div class="page-head">
+                  <h1>流程</h1>
+                  <p class="sub">把常做的事排成几步。做完一行，自动进入下一行——顺序就是流程。</p>
+                </div>
+                <button class="btn dark small" id="btnNewFlow"><svg class="i"><use href="#i-plus"/></svg>新建流程</button>
+              </div>
+              <div class="section-head" style="margin-top:14px">
+                <h2>我的流程</h2><span class="count" id="flowCount">0</span>
+                <span class="spacer"></span>
+                <span class="mini-hint">点「编辑」改步骤、顺序和每步时长</span>
+              </div>
+              <div class="flow-list" id="flowList"></div>
+              <div class="flow-empty" id="flowEmpty" hidden>还没有流程。点右上角的「新建流程」，把你常做的事排成几步。</div>
+            </div>
+          </section>
+        </main>
+
+        <!-- flow editor modal -->
+        <div class="modal-layer" id="flowLayer" hidden>
+          <div class="flow-modal" role="dialog" aria-modal="true" aria-label="编辑流程">
+            <div class="flow-modal-head">
+              <div style="flex:1;min-width:0">
+                <span class="eyebrow" id="flowModalEyebrow">编辑流程</span>
+                <input class="flow-name-input" id="flowNameInput" placeholder="流程名称，例如：年度续约流程" maxlength="24" autocomplete="off">
+              </div>
+              <button class="icon-btn modal-close" id="flowCloseBtn" aria-label="关闭"><svg class="i"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="flow-modal-body">
+              <div class="editor-hint">
+                <svg class="i"><use href="#i-flow"/></svg>
+                <span><b>顺序就是流程。</b>做完这一步，自动进入下一行；最后一行做完，任务就算走完。改「下一步」只需要把它上移或下移。</span>
+              </div>
+              <div class="step-rows" id="stepRows"></div>
+              <button class="add-step-btn" id="addStepBtn"><svg class="i"><use href="#i-plus"/></svg>添加一步</button>
+              <div class="editor-note">保存后：之后新建的任务按新流程走；已经进行中的任务继续用它创建时的步骤，不会被中途改乱。</div>
+              <div class="editor-error" id="editorError" hidden></div>
+            </div>
+            <div class="flow-modal-foot">
+              <button class="btn danger-ghost small" id="deleteFlowBtn">删除流程</button>
+              <span class="spacer"></span>
+              <button class="btn ghost small" id="flowCancelBtn">取消</button>
+              <button class="btn primary small" id="flowSaveBtn">保存</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- add modal -->
+        <div class="add-layer" id="addLayer" hidden>
+          <div class="add-modal" role="dialog" aria-modal="true" aria-label="添加一件事">
+            <div class="add-head">
+              <h2>添加一件事</h2>
+              <button class="icon-btn" id="addCloseBtn" aria-label="关闭"><svg class="i"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="add-body">
+              <input class="add-title-input" id="addTitleInput" placeholder="要做什么？例如：给周经理发方案" maxlength="40" autocomplete="off">
+              <div class="mode-chips" id="modeChips">
+                <button class="mode-chip selected" data-mode="flow">
+                  <span class="mc-ic"><svg class="i"><use href="#i-flow"/></svg></span>
+                  <span class="mc-txt"><b>按流程推进</b><span>自动排好后面每一步</span></span>
+                </button>
+                <button class="mode-chip" data-mode="remind">
+                  <span class="mc-ic"><svg class="i"><use href="#i-bell"/></svg></span>
+                  <span class="mc-txt"><b>普通提醒</b><span>只提醒一次或重复提醒</span></span>
+                </button>
+              </div>
+              <div class="add-fields" id="addFields"></div>
+              <div class="editor-error" id="addError" hidden></div>
+            </div>
+            <div class="add-foot">
+              <span class="hint"><kbd>Enter</kbd> 直接添加 · <kbd>Esc</kbd> 取消</span>
+              <button class="btn ghost small" id="addCancelBtn">取消</button>
+              <button class="btn primary small" id="addSubmitBtn">添加</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- settings drawer -->
+        <div class="drawer-layer" id="drawerLayer" hidden>
+          <aside class="settings-drawer" role="dialog" aria-modal="true" aria-label="设置">
+            <div class="drawer-head">
+              <h2>设置</h2>
+              <button class="icon-btn" id="drawerCloseBtn" aria-label="关闭设置"><svg class="i"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="drawer-body">
+              <div class="set-group-label">启动与提醒</div>
+              <div class="set-row">
+                <div class="set-text"><b>开机自动启动</b><span>登录 Windows 后自动运行，常驻系统托盘</span></div>
+                <button class="switch" role="switch" aria-checked="true" data-setting="autostart" aria-label="开机自动启动"></button>
+              </div>
+              <div class="set-row">
+                <div class="set-text"><b>每日晨间简报</b><span>每天第一次打开时，汇总今天要推进的节点</span></div>
+                <button class="switch" role="switch" aria-checked="true" data-setting="brief" aria-label="每日晨间简报"></button>
+              </div>
+              <div class="set-row">
+                <div class="set-text"><b>系统通知</b><span>到点用 Windows 通知提醒；点击通知直接回到今天</span></div>
+                <button class="switch" role="switch" aria-checked="true" data-setting="notify" aria-label="系统通知"></button>
+              </div>
+              <div class="set-group-label">窗口</div>
+              <div class="set-row">
+                <div class="set-text"><b>在桌面显示今日卡片</b><span>卡片常驻桌面左侧，按优先级列出今天要推进的事；窗口打开时自动让出位置</span></div>
+                <button class="switch" role="switch" aria-checked="true" data-setting="desktopCard" aria-label="在桌面显示今日卡片"></button>
+              </div>
+              <div class="set-row">
+                <div class="set-text"><b>关闭窗口时留在托盘</b><span>点右上角 × 不退出程序，计时和提醒继续跑</span></div>
+                <button class="switch" role="switch" aria-checked="true" data-setting="tray" aria-label="关闭窗口时留在托盘"></button>
+              </div>
+              <div class="set-group-label">数据</div>
+              <div class="set-row">
+                <div class="set-text"><b>本地保存</b><span>所有流程、任务和提醒只保存在这台电脑上</span></div>
+                <span class="set-static-tag">本机</span>
+              </div>
+            </div>
+            <div class="drawer-foot"><b>流转</b> · 演示原型 v0.1 · 正式客户端将用 Rust 构建 Windows 桌面程序。</div>
+          </aside>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- action toast：放在桌面层，主窗口收起后 / 桌面卡片和托盘卡片里操作时同样可见 -->
+  <div class="action-toast" id="actionToast" role="status" aria-live="polite">
+    <span class="toast-ic" id="toastIcon"><svg class="i"><use href="#i-check"/></svg></span>
+    <div class="toast-txt">
+      <div class="toast-title" id="toastTitle"></div>
+      <div class="toast-sub" id="toastSub"></div>
+    </div>
+    <button class="toast-undo" id="toastUndo">撤销</button>
+    <span class="toast-timer" aria-hidden="true">
+      <svg viewBox="0 0 22 22"><circle class="ring-bg" cx="11" cy="11" r="9"/><circle class="ring-fg" id="toastRing" cx="11" cy="11" r="9"/></svg>
+      <span id="toastSec">5</span>
+    </span>
+  </div>
+
+  <!-- Windows taskbar -->
+  <div class="taskbar" id="taskbar">
+    <div class="tb-side left">
+      <button class="tb-icon" title="开始（装饰）" aria-hidden="true"><svg class="i"><use href="#i-start"/></svg></button>
+      <button class="tb-icon deco" title="搜索（装饰）" aria-hidden="true"><svg class="i"><use href="#i-search"/></svg></button>
+      <button class="tb-icon deco" title="文件资源管理器（装饰）" aria-hidden="true"><svg class="i"><use href="#i-folder"/></svg></button>
+      <button class="tb-icon deco" title="浏览器（装饰）" aria-hidden="true"><svg class="i"><use href="#i-globe"/></svg></button>
+    </div>
+    <div class="tb-center">
+      <button class="tb-app" id="taskbarApp" title="流转 — 点击恢复窗口">
+        <span class="app-glyph">流</span>
+      </button>
+    </div>
+    <div class="tb-side right">
+      <div class="tb-tray">
+        <button class="tb-icon" title="网络（装饰）" aria-hidden="true"><svg class="i"><use href="#i-wifi"/></svg></button>
+        <button class="tb-icon" title="音量（装饰）" aria-hidden="true"><svg class="i"><use href="#i-volume"/></svg></button>
+        <button class="tray-app" id="trayApp" title="流转 — 单击查看今日待办卡片" aria-label="今日待办卡片">
+          <span class="app-glyph">流</span><span class="tray-count" id="trayTaskCount">3</span>
+        </button>
+        <button class="tb-icon" id="trayChevron" title="显示隐藏的图标（单击同样弹出今日待办卡片）" aria-label="托盘提示"><svg class="i"><use href="#i-chevron-up"/></svg></button>
+      </div>
+      <div class="tb-clock"><b id="trayTime">10:45</b><span id="trayDate">2025/10/24</span></div>
+    </div>
+  </div>
+
+  <!-- 系统托盘待办卡片：单击托盘图标弹出；卡片里点圆圈完成，双击卡片打开主窗口 -->
+  <aside class="dk-card tray-card" id="trayCard" role="dialog" aria-label="系统托盘今日待办卡片">
+    <div class="dk-head">
+      <span class="app-glyph small">流</span>
+      <div class="dk-title"><b>今天</b><span>10月24日 · 周五</span></div>
+      <button class="dk-close" id="trayCardClose" aria-label="收起托盘卡片" title="收起"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="dk-summary"><span id="traySummary"></span><span class="dk-sort">按优先级排</span></div>
+    <div class="dk-list" id="trayList"></div>
+    <div class="dk-foot"><span><b>点圆圈</b>完成当前步骤</span><span><b>双击卡片</b>打开主程序</span></div>
+  </aside>
+
+  <!-- simulated Windows notification -->
+  <div class="sys-toast" id="sysToast" role="status" aria-live="polite">
+    <div class="sys-toast-head">
+      <span class="app-glyph">流</span><span class="st-app">流转</span><span>· 晨间简报</span><span class="st-time" id="sysToastTime">现在</span>
+      <button class="sys-toast-close" id="sysToastClose" aria-label="关闭通知"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="sys-toast-title" id="sysToastTitle"></div>
+    <div class="sys-toast-body" id="sysToastBody"></div>
+    <div class="sys-toast-actions">
+      <button class="st-btn" id="sysToastOpen">打开今天</button>
+      <button class="st-btn plain" id="sysToastLater">稍后 10 分钟</button>
+    </div>
+  </div>
+</div>
+
+<!-- annotation panel -->
+<aside class="anno-panel" id="annoPanel" aria-label="交互标注">
+  <div class="anno-head">
+    <div>
+      <h2><span class="anno-ic"><svg class="i"><use href="#i-pen"/></svg></span><span id="annoTitle">交互标注</span></h2>
+      <p id="annoSubtitle">虚线把界面上的元素和右侧说明连起来；左边原型仍然可以点击。</p>
+    </div>
+    <button class="anno-exit" id="annoExitBtn">退出标注</button>
+  </div>
+  <div class="anno-cards" id="annoCards"></div>
+</aside>
+<svg class="anno-links" id="annoLinks" aria-hidden="true"></svg>
+
+<script>
+/* ============================================================
+   流转 · 原型交互脚本
+   模拟时间固定为 2025-10-24（周五）10:45，让所有“今天/明天/超时”文案可复现
+   ============================================================ */
+(() => {
+  'use strict';
+
+  const NOW = new Date(2025, 9, 24, 10, 45, 0, 0);
+  const params = new URLSearchParams(location.search);
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const ICON = (name, cls = 'i') => `<svg class="${cls}"><use href="#i-${name}"/></svg>`;
+
+  /* ---------------- 数据与工具 ---------------- */
+  const DURATION_OPTIONS = [30, 60, 120, 240, 480, 1440, 2880, 4320, 10080];
+  const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC_MAP[c]);
+  const clone = (v) => {
+    if (v instanceof Date) return new Date(v.getTime());
+    if (Array.isArray(v)) return v.map(clone);
+    if (v && typeof v === 'object') {
+      const out = {};
+      Object.keys(v).forEach((k) => { out[k] = clone(v[k]); });
+      return out;
+    }
+    return v;
+  };
+  const addMin = (date, minutes) => new Date(date.getTime() + minutes * 60000);
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const hhmm = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const dayIndex = (d) => Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86400000);
+  const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+  function fmtDuration(min) {
+    const m = Number(min);
+    if (!Number.isFinite(m)) return '';
+    if (m < 60) return `${m} 分钟`;
+    if (m < 1440) {
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      return r ? `${h} 小时 ${r} 分钟` : `${h} 小时`;
+    }
+    const d = m / 1440;
+    if (Number.isInteger(d)) return d === 7 ? '1 周' : `${d} 天`;
+    const days = Math.floor(m / 1440);
+    const hours = Math.round((m % 1440) / 60);
+    return hours ? `${days} 天 ${hours} 小时` : `${days} 天`;
+  }
+
+  function fmtSpan(minutes) {
+    const m = Math.max(0, Math.round(minutes));
+    if (m < 60) return `${m} 分钟`;
+    const d = Math.floor(m / 1440);
+    const h = Math.floor((m % 1440) / 60);
+    const rem = m % 60;
+    if (d > 0) return `${d} 天${h ? ` ${h} 小时` : ''}`;
+    return `${h} 小时${rem ? ` ${rem} 分` : ''}`;
+  }
+
+  function fmtDueShort(date) {
+    const diff = dayIndex(date) - dayIndex(NOW);
+    const t = hhmm(date);
+    if (diff === 0) return `今天 ${t}`;
+    if (diff === 1) return `明天 ${t}`;
+    if (diff === 2) return `后天 ${t}`;
+    return `${date.getMonth() + 1}月${date.getDate()}日 ${t}`;
+  }
+
+  function fmtDateTimeShort(date) {
+    if (sameDay(date, NOW)) return `今天 ${hhmm(date)}`;
+    return `${date.getMonth() + 1}月${date.getDate()}日 ${hhmm(date)}`;
+  }
+
+  function repeatLabel(repeat) {
+    return repeat === 'once' ? '单次' : repeat === 'daily' ? '每天' : '每个工作日';
+  }
+
+  function nextReminderDate(reminder) {
+    const [hh, mm] = String(reminder.time || '09:00').split(':').map(Number);
+    let d = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + 1, Number.isFinite(hh) ? hh : 9, Number.isFinite(mm) ? mm : 0, 0, 0);
+    if (reminder.repeat === 'workdays') {
+      while (d.getDay() === 0 || d.getDay() === 6) d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, d.getHours(), d.getMinutes(), 0, 0);
+    }
+    return d;
+  }
+
+  function makeInitialState() {
+    const flows = [
+      {
+        id: 'annual', name: '年度续约流程',
+        steps: [
+          { name: '首次联系', minutes: 1440 },
+          { name: '确认方案需求', minutes: 240 },
+          { name: '提交报价审批', minutes: 1440 },
+          { name: '安排签约', minutes: 120 },
+        ],
+      },
+      {
+        id: 'newclient', name: '新客开发流程',
+        steps: [
+          { name: '找到关键联系人', minutes: 1440 },
+          { name: '首次沟通', minutes: 1440 },
+          { name: '确认需求', minutes: 2880 },
+          { name: '提交报价', minutes: 1440 },
+          { name: '安排成交', minutes: 1440 },
+        ],
+      },
+      {
+        id: 'payment', name: '回款跟进流程',
+        steps: [
+          { name: '开具发票', minutes: 1440 },
+          { name: '寄送发票', minutes: 2880 },
+          { name: '确认到账', minutes: 4320 },
+        ],
+      },
+    ];
+    const byId = (id) => flows.find((f) => f.id === id);
+    return {
+      flows,
+      tasks: [
+        {
+          id: 't1', deal: '华东制造 · 年度续约', flowId: 'annual', flowName: '年度续约流程',
+          steps: clone(byId('annual').steps), stepIndex: 1, due: addMin(NOW, -135),
+        },
+        {
+          id: 't2', deal: '恒远物流 · 车队管理系统', flowId: 'newclient', flowName: '新客开发流程',
+          steps: clone(byId('newclient').steps), stepIndex: 2, due: addMin(NOW, 345),
+        },
+        {
+          id: 't3', deal: '北辰医疗 · 设备维保续签', flowId: 'payment', flowName: '回款跟进流程',
+          steps: clone(byId('payment').steps), stepIndex: 2, due: addMin(NOW, 3 * 1440 + 195),
+        },
+      ],
+      reminders: [
+        { id: 'r1', title: '给李总发合同扫描件', time: '11:30', repeat: 'once' },
+        { id: 'r2', title: '写今日销售日报', time: '17:30', repeat: 'workdays' },
+      ],
+      completed: [],
+      settings: { autostart: true, brief: true, notify: true, tray: true, desktopCard: true },
+      briefDismissed: false,
+      tab: 'today',
+    };
+  }
+
+  let state = makeInitialState();
+  const ui = {
+    idSeq: 100,
+    winState: 'normal',
+    scale: 1,
+    lastFocusId: undefined,
+    justAdvanced: null,
+    justTimer: null,
+    flowEditorOpen: false,
+    annoKind: 'today',
+    editor: null,
+    add: { mode: 'flow', flowId: null, time: '17:30', repeat: 'once' },
+    sysTimer: null,
+    toast: { timer: null, snapshot: null, duration: 6000 },
+  };
+
+  const captureSnapshot = () => clone({
+    tasks: state.tasks, reminders: state.reminders, completed: state.completed, flows: state.flows,
+  });
+  function restoreSnapshot(snap) {
+    state.tasks = clone(snap.tasks);
+    state.reminders = clone(snap.reminders);
+    state.completed = clone(snap.completed);
+    state.flows = clone(snap.flows);
+  }
+  const sortedTasks = () => state.tasks.slice().sort((a, b) => a.due.getTime() - b.due.getTime());
+
+  /* ---------------- 图层基础 ---------------- */
+  const layerTimers = new WeakMap();
+  function openLayer(el) {
+    const timer = layerTimers.get(el);
+    if (timer) clearTimeout(timer);
+    el.hidden = false;
+    requestAnimationFrame(() => el.classList.add('open'));
+  }
+  function closeLayer(el) {
+    el.classList.remove('open');
+    const timer = setTimeout(() => { el.hidden = true; }, 210);
+    layerTimers.set(el, timer);
+  }
+  function isLayerOpen(el) { return !el.hidden && el.classList.contains('open'); }
+
+  /* ---------------- Toast ---------------- */
+  const toastRing = $('#toastRing');
+  const RING_C = 2 * Math.PI * 9;
+  function showActionToast({ titleHTML, sub = '', undo = false, snapshot = null, duration = 6000 }) {
+    const el = $('#actionToast');
+    $('#toastTitle').innerHTML = titleHTML;
+    $('#toastSub').textContent = sub;
+    $('#toastUndo').hidden = !undo;
+    $('#toastIcon use').setAttribute('href', '#i-check');
+    ui.toast.snapshot = undo ? snapshot : null;
+    ui.toast.duration = duration;
+    el.classList.add('show');
+    clearInterval(ui.toast.timer);
+    let start = null;
+    const tick = () => {
+      if (start === null) start = performance.now();
+      const rem = Math.max(0, duration - (performance.now() - start));
+      toastRing.style.strokeDasharray = String(RING_C);
+      toastRing.style.strokeDashoffset = String(RING_C * (1 - rem / duration));
+      $('#toastSec').textContent = String(Math.ceil(rem / 1000));
+      if (rem <= 0) hideActionToast();
+    };
+    tick();
+    ui.toast.timer = setInterval(tick, 100);
+  }
+  function hideActionToast() {
+    $('#actionToast').classList.remove('show');
+    if (ui.toast.timer) clearInterval(ui.toast.timer);
+    ui.toast.timer = null;
+    ui.toast.snapshot = null;
+  }
+  function showSimpleToast(title, sub = '', duration = 3200) {
+    showActionToast({ titleHTML: title, sub, undo: false, snapshot: null, duration });
+  }
+
+  /* ---------------- 任务/提醒卡片 ---------------- */
+  function taskStatus(task) {
+    const diffMin = (task.due.getTime() - NOW.getTime()) / 60000;
+    const overdue = diffMin < 0;
+    return {
+      diff: diffMin,
+      overdue,
+      remainText: overdue ? `${fmtDueShort(task.due)} 到期` : `剩 ${fmtSpan(diffMin)}`,
+      chipText: overdue ? `已超时 ${fmtSpan(-diffMin)}` : fmtDueShort(task.due),
+      chipClass: overdue ? 'overdue' : 'normal',
+      subClass: overdue ? 'due-sub overdue-sub' : 'due-sub',
+    };
+  }
+
+  function nextPreviewHTML(task, withTag = true) {
+    const next = task.steps[task.stepIndex + 1];
+    if (next) {
+      return `<span class="next-label">下一步</span><span class="next-step">${esc(next.name)}</span><span class="next-time">给 ${fmtDuration(next.minutes)}</span>`;
+    }
+    return `<span class="next-label">下一步</span><span class="next-end">完成并归档</span>`;
+  }
+
+  function focusCardHTML(task, { extraClass = '' } = {}) {
+    const step = task.steps[task.stepIndex];
+    const st = taskStatus(task);
+    return `<article class="task-card focus-card ${extraClass}" data-task="${esc(task.id)}">
+      <button class="check big" data-action="advance" data-id="${esc(task.id)}" title="点一下完成当前步骤，自动进入下一步" aria-label="完成「${esc(step.name)}」，自动进入下一步">
+        ${ICON('check')}
+      </button>
+      <div class="task-main">
+        <div class="task-top">
+          <span class="task-deal">${esc(task.deal)}</span>
+          <span class="flow-tag">${esc(task.flowName)} · 第 ${task.stepIndex + 1}/${task.steps.length} 步</span>
+        </div>
+        <div class="task-action">${esc(step.name)}</div>
+        <div class="task-next">${nextPreviewHTML(task)}</div>
+      </div>
+      <div class="task-side">
+        <button class="time-chip ${st.chipClass}" data-action="time" data-id="${esc(task.id)}" title="点击可以调整到期时间">
+          ${ICON('clock')}<span>${esc(st.chipText)}</span>
+        </button>
+        <div class="${st.subClass}">${esc(st.remainText)}</div>
+      </div>
+    </article>`;
+  }
+
+  function rowCardHTML(task, { extraClass = '' } = {}) {
+    const step = task.steps[task.stepIndex];
+    const st = taskStatus(task);
+    return `<article class="task-card row-card ${extraClass}" data-task="${esc(task.id)}">
+      <button class="check" data-action="advance" data-id="${esc(task.id)}" title="点一下完成当前步骤，自动进入下一步" aria-label="完成「${esc(step.name)}」，自动进入下一步">
+        ${ICON('check')}
+      </button>
+      <div class="task-main">
+        <div class="task-top">
+          <span class="task-action">${esc(step.name)}</span>
+          <span class="task-deal">${esc(task.deal)} · 第 ${task.stepIndex + 1}/${task.steps.length} 步</span>
+        </div>
+        <div class="task-next">${nextPreviewHTML(task)}</div>
+      </div>
+      <div class="task-side">
+        <button class="time-chip ${st.chipClass}" data-action="time" data-id="${esc(task.id)}" title="点击可以调整到期时间">
+          ${ICON('clock')}<span>${esc(st.chipText)}</span>
+        </button>
+        <div class="${st.subClass}">${esc(st.remainText)}</div>
+      </div>
+    </article>`;
+  }
+
+  function reminderRowHTML(r) {
+    const recur = r.repeat !== 'once' ? 'recur' : '';
+    return `<div class="reminder-row" data-reminder="${esc(r.id)}">
+      <button class="check small" data-action="remind" data-id="${esc(r.id)}" title="点一下算完成一次" aria-label="完成提醒「${esc(r.title)}」">
+        ${ICON('check')}
+      </button>
+      <span class="rem-time">${esc(r.time)}</span>
+      <span class="rem-title">${esc(r.title)}</span>
+      <span class="rem-tag ${recur}">${esc(repeatLabel(r.repeat))}</span>
+    </div>`;
+  }
+
+  function emptyStateHTML(title, sub, compact = false) {
+    return `<div class="empty-state ${compact ? 'compact' : ''}">
+      <span class="big-emoji">${ICON('check')}</span>
+      <span><b>${esc(title)}</b>${sub ? `<br>${esc(sub)}` : ''}</span>
+    </div>`;
+  }
+
+  /* ---------------- 渲染 ---------------- */
+  function syncTabs() {
+    $$('.tab').forEach((btn) => {
+      const active = btn.dataset.tab === state.tab;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    $$('.view').forEach((v) => { v.hidden = v.id !== `view-${state.tab}`; });
+  }
+
+  function renderToday() {
+    const sorted = sortedTasks();
+    const focus = sorted[0] || null;
+    const overdueCount = state.tasks.filter((t) => t.due.getTime() < NOW.getTime()).length;
+
+    $('#todayCounts').innerHTML = `<span><b>${state.tasks.length}</b> 件要推进</span><span class="dot"></span><span><b>${state.reminders.length}</b> 条提醒</span>${overdueCount ? `<span class="dot"></span><span class="overdue-txt">${overdueCount} 个已超时</span>` : ''}`;
+
+    const brief = $('#briefStrip');
+    const showBrief = state.settings.brief && !state.briefDismissed;
+    brief.hidden = !showBrief;
+    if (showBrief) {
+      let html;
+      if (focus) {
+        const step = focus.steps[focus.stepIndex];
+        const diffMin = (focus.due.getTime() - NOW.getTime()) / 60000;
+        const status = diffMin < 0
+          ? `，<span class="brief-accent">已超时 ${fmtSpan(-diffMin)}</span>`
+          : `，${fmtDueShort(focus.due)} 到期`;
+        html = `早上好。今天 <b>${state.tasks.length} 件要推进</b>、<b>${state.reminders.length} 条提醒</b>；最急的是 <b>「${esc(step.name)}」</b>${status}。`;
+      } else if (state.reminders.length) {
+        html = `早上好。今天没有要推进的任务，<b>${state.reminders.length} 条提醒</b>会按时叫你。`;
+      } else {
+        html = '早上好。今天没有要推进的任务，也没有提醒，安心收工。';
+      }
+      $('#briefText').innerHTML = html;
+    }
+
+    $('#taskCount').textContent = String(state.tasks.length);
+    $('#reminderCount').textContent = String(state.reminders.length);
+
+    const oldFocus = ui.lastFocusId;
+    const just = ui.justAdvanced;
+    const focusSlot = $('#focusSlot');
+    const rows = $('#rowTasks');
+    if (focus) {
+      const isJust = just === focus.id;
+      const entering = !isJust && oldFocus !== undefined && oldFocus !== focus.id;
+      focusSlot.innerHTML = focusCardHTML(focus, { extraClass: isJust ? 'just-advanced' : (entering ? 'enter-in' : '') });
+      rows.innerHTML = sorted.slice(1).map((t) => rowCardHTML(t, { extraClass: t.id === just ? 'just-advanced' : '' })).join('');
+    } else {
+      focusSlot.innerHTML = emptyStateHTML('今天没有要推进的任务', '去「全部」看看，或点底部添加一个。');
+      rows.innerHTML = '';
+    }
+    ui.lastFocusId = focus ? focus.id : null;
+
+    const remList = $('#reminderList');
+    remList.innerHTML = state.reminders.length
+      ? state.reminders.map(reminderRowHTML).join('')
+      : '<div class="reminder-empty">今天没有提醒了。</div>';
+  }
+
+  function renderAllView() {
+    const sorted = sortedTasks();
+    $('#allActiveCount').textContent = String(sorted.length);
+    $('#allActiveList').innerHTML = sorted.length
+      ? sorted.map((t) => rowCardHTML(t)).join('')
+      : emptyStateHTML('全部清空了，今天可以收工。', '', true);
+
+    $('#allDoneCount').textContent = String(state.completed.length);
+    $('#allDoneList').innerHTML = state.completed.length
+      ? state.completed.map((c) => {
+          const t = c.task;
+          return `<div class="done-row">
+            <span class="done-check">${ICON('check')}</span>
+            <div class="done-main">
+              <div class="done-title">${esc(t.deal)}</div>
+              <div class="done-sub">${esc(t.flowName)} · 走完全部 ${t.steps.length} 步 · ${esc(fmtDateTimeShort(c.completedAt))} 完成</div>
+            </div>
+            <span class="done-tag">已完成</span>
+            <button class="restore-btn" data-action="restore" data-id="${esc(t.id)}" title="恢复到进行中（从最后一步重新计时）">恢复</button>
+          </div>`;
+        }).join('')
+      : emptyStateHTML('还没有完成记录。', '完成一个节点或走完一单，会出现在这里。', true);
+  }
+
+  function flowCardHTML(f) {
+    const total = f.steps.reduce((sum, s) => sum + Number(s.minutes || 0), 0);
+    const used = state.tasks.filter((t) => t.flowId === f.id).length;
+    const steps = f.steps.map((s, i) => `${i === 0 ? '' : `<span class="step-arrow">${ICON('arrow-right')}</span>`}<span class="step-pill"><span class="n">${i + 1}</span><span class="sname">${esc(s.name)}</span><span class="sdur">${fmtDuration(s.minutes)}</span></span>`).join('');
+    return `<article class="flow-card" data-flow="${esc(f.id)}">
+      <div class="flow-card-top">
+        <div class="flow-title-wrap">
+          <h3>${esc(f.name)} ${used ? `<span class="flow-badge">${used} 个任务在用</span>` : ''}</h3>
+          <div class="flow-meta">共 ${f.steps.length} 步 · 全程约 ${fmtDuration(total)}</div>
+        </div>
+        <button class="flow-edit-btn" data-edit-flow="${esc(f.id)}" title="编辑步骤、顺序和时长">${ICON('pen')}编辑</button>
+      </div>
+      <div class="flow-steps">${steps}<span class="step-arrow">${ICON('arrow-right')}</span><span class="step-end">完成</span></div>
+    </article>`;
+  }
+
+  function renderFlows() {
+    $('#flowCount').textContent = String(state.flows.length);
+    $('#flowList').innerHTML = state.flows.map(flowCardHTML).join('');
+    $('#flowEmpty').hidden = state.flows.length > 0;
+  }
+
+  function renderAll() {
+    syncTabs();
+    renderToday();
+    renderAllView();
+    renderFlows();
+    renderMiniCards();
+    if (document.body.classList.contains('anno-mode')) refreshAnnotationsSoon();
+  }
+
+  function setTab(tab) {
+    if (!['today', 'all', 'flows'].includes(tab)) return;
+    const target = $(`#view-${tab}`);
+    if (!target) return;
+    state.tab = tab;
+    $$('.view').forEach((v) => {
+      v.hidden = v !== target;
+      v.classList.remove('swap-in');
+    });
+    target.scrollTop = 0;
+    void target.offsetWidth;
+    target.classList.add('swap-in');
+    renderAll();
+  }
+
+  /* ---------------- 核心动作：一键流转 ---------------- */
+  function clearJustAdvanced() {
+    if (ui.justTimer) clearTimeout(ui.justTimer);
+    ui.justTimer = null;
+    ui.justAdvanced = null;
+  }
+
+  function advanceTask(id) {
+    const task = state.tasks.find((t) => t.id === id);
+    if (!task) return;
+    const snap = captureSnapshot();
+    const idx = task.stepIndex;
+    const step = task.steps[idx];
+    const next = task.steps[idx + 1];
+    if (next) {
+      task.stepIndex = idx + 1;
+      task.due = addMin(NOW, next.minutes);
+      clearJustAdvanced();
+      ui.justAdvanced = task.id;
+      ui.justTimer = setTimeout(() => {
+        if (ui.justAdvanced === task.id) ui.justAdvanced = null;
+      }, 950);
+      renderAll();
+      showActionToast({
+        titleHTML: `已完成「${esc(step.name)}」 <span class="tstep">→ 下一步：${esc(next.name)}</span>`,
+        sub: `已自动开始计时 · ${fmtDueShort(task.due)} 到期（给 ${fmtDuration(next.minutes)}）`,
+        undo: true, snapshot: snap, duration: 6000,
+      });
+    } else {
+      state.tasks = state.tasks.filter((t) => t.id !== id);
+      state.completed.unshift({ task: clone(task), completedAt: new Date(NOW.getTime()) });
+      clearJustAdvanced();
+      renderAll();
+      showActionToast({
+        titleHTML: `「${esc(step.name)}」完成，<span class="tstep">${esc(task.deal)}</span> 走完了整个流程`,
+        sub: '已归档到「全部 → 已完成」 · 随时可以恢复',
+        undo: true, snapshot: snap, duration: 6000,
+      });
+    }
+  }
+
+  function completeReminder(id) {
+    const idx = state.reminders.findIndex((r) => r.id === id);
+    if (idx < 0) return;
+    const r = state.reminders[idx];
+    const snap = captureSnapshot();
+    state.reminders.splice(idx, 1);
+    let sub;
+    if (r.repeat === 'once') sub = '已从今天的提醒中移除';
+    else sub = `下次提醒：${fmtDueShort(nextReminderDate(r))}（${repeatLabel(r.repeat)}）`;
+    renderAll();
+    showActionToast({
+      titleHTML: r.repeat === 'once' ? `提醒「${esc(r.title)}」已完成` : `提醒「${esc(r.title)}」完成一次`,
+      sub, undo: true, snapshot: snap, duration: 6000,
+    });
+  }
+
+  function restoreCompleted(id) {
+    const idx = state.completed.findIndex((c) => c.task.id === id);
+    if (idx < 0) return;
+    const entry = state.completed[idx];
+    const snap = captureSnapshot();
+    state.completed.splice(idx, 1);
+    const task = clone(entry.task);
+    const last = task.steps[task.steps.length - 1];
+    task.stepIndex = task.steps.length - 1;
+    task.due = addMin(NOW, last.minutes);
+    state.tasks.push(task);
+    clearJustAdvanced();
+    renderAll();
+    showActionToast({
+      titleHTML: `「${esc(task.deal)}」已恢复到进行中`,
+      sub: `回到最后一步「${esc(last.name)}」，给 ${fmtDuration(last.minutes)} 重新计时`,
+      undo: true, snapshot: snap, duration: 5000,
+    });
+  }
+
+  /* ---------------- 桌面待办卡片 / 托盘待办卡片 ---------------- */
+  function miniTaskHTML(task, rank) {
+    const idx = task.stepIndex;
+    const step = task.steps[idx];
+    const next = task.steps[idx + 1];
+    const st = taskStatus(task);
+    const nextHTML = next
+      ? `<span class="dk-next-label">下一步</span><b>${esc(next.name)}</b><span class="dk-give">给 ${fmtDuration(next.minutes)}</span>`
+      : `<span class="dk-next-label">下一步</span><b class="dk-end">完成并归档</b>`;
+    const chipText = st.overdue ? `超时${fmtSpan(-st.diff).replace(/ /g, '')}` : st.chipText;
+    return `<article class="dk-task${rank === 1 ? ' is-first' : ''}${ui.justAdvanced === task.id ? ' is-just' : ''}" data-dk-task="${task.id}">
+      <button class="check ${rank === 1 ? 'big' : 'small'}" data-action="advance" data-id="${task.id}" aria-label="完成「${esc(step.name)}」，进入下一步"><svg class="i"><use href="#i-check"/></svg></button>
+      <div class="dk-main">
+        <div class="dk-task-top">
+          <span class="dk-rank" title="优先级 ${rank}">P${rank}</span>
+          <span class="dk-deal">${esc(task.deal)}</span>
+          <span class="time-chip ${st.chipClass}" title="${esc(st.remainText)}">${esc(chipText)}</span>
+        </div>
+        <div class="dk-step">${esc(step.name)}</div>
+        <div class="dk-next">${nextHTML}</div>
+      </div>
+    </article>`;
+  }
+
+  function renderMiniCards() {
+    const sorted = sortedTasks();
+    const overdue = state.tasks.filter((t) => t.due.getTime() < NOW.getTime()).length;
+    let summary = '今天都清空了';
+    if (sorted.length) {
+      summary = `${state.tasks.length} 件要推进${overdue ? ` · ${overdue} 个已超时` : ''}`;
+      if (state.reminders.length) summary += ` · ${state.reminders.length} 条提醒`;
+    } else if (state.reminders.length) {
+      summary = `没有要推进的任务 · ${state.reminders.length} 条提醒`;
+    }
+    const listHTML = sorted.length
+      ? sorted.map((task, i) => miniTaskHTML(task, i + 1)).join('')
+      : `<div class="dk-empty"><b>今天清空了</b><span>没有要推进的流程任务，安心收工。</span></div>`;
+    $('#deskList').innerHTML = listHTML;
+    $('#trayList').innerHTML = listHTML;
+    $('#deskSummary').textContent = summary;
+    $('#traySummary').textContent = summary;
+    const badge = $('#trayTaskCount');
+    badge.textContent = String(state.tasks.length);
+    badge.hidden = state.tasks.length === 0;
+  }
+
+  /* ---------------- 时间胶囊改期 ---------------- */
+  function closeTimePop() {
+    const pop = $('.time-pop');
+    if (pop) pop.remove();
+  }
+
+  function openTimePop(taskId, anchor) {
+    closeTimePop();
+    const task = state.tasks.find((t) => t.id === taskId);
+    if (!task) return;
+    const step = task.steps[task.stepIndex];
+    const base = new Date(Math.max(task.due.getTime(), NOW.getTime()));
+    const plusHour = addMin(base, 60);
+    const tomorrow = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + 1, 10, 0, 0, 0);
+    const reset = addMin(NOW, step.minutes);
+    const pop = document.createElement('div');
+    pop.className = 'time-pop';
+    pop.innerHTML = `
+      <button type="button" data-time-action="hour">延后 1 小时<span>${esc(fmtDueShort(plusHour))}</span></button>
+      <button type="button" data-time-action="tomorrow">改到明天 10:00<span>${esc(fmtDueShort(tomorrow))}</span></button>
+      <button type="button" data-time-action="reset">按当前步骤重新计时<span>${esc(fmtDueShort(reset))}</span></button>`;
+    document.body.appendChild(pop);
+    const r = anchor.getBoundingClientRect();
+    const pr = pop.getBoundingClientRect();
+    let left = Math.min(window.innerWidth - pr.width - 10, Math.max(10, r.right - pr.width));
+    let top = r.bottom + 7;
+    if (top + pr.height > window.innerHeight - 10) top = Math.max(10, r.top - pr.height - 7);
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+    pop.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-time-action]');
+      if (!btn) return;
+      applyTimeChange(taskId, btn.dataset.timeAction);
+      closeTimePop();
+    });
+  }
+
+  function applyTimeChange(taskId, action) {
+    const task = state.tasks.find((t) => t.id === taskId);
+    if (!task) return;
+    const step = task.steps[task.stepIndex];
+    const snap = captureSnapshot();
+    if (action === 'hour') {
+      task.due = addMin(new Date(Math.max(task.due.getTime(), NOW.getTime())), 60);
+    } else if (action === 'tomorrow') {
+      task.due = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + 1, 10, 0, 0, 0);
+    } else {
+      task.due = addMin(NOW, step.minutes);
+    }
+    clearJustAdvanced();
+    renderAll();
+    showActionToast({
+      titleHTML: `已改期：<span class="tstep">${esc(task.deal)}</span>`,
+      sub: `新的到期时间：${fmtDueShort(task.due)} · 当前步骤「${step.name}」`,
+      undo: true, snapshot: snap, duration: 5000,
+    });
+  }
+
+  /* ---------------- 流程编辑 ---------------- */
+  function setEditorError(msg) {
+    const el = $('#editorError');
+    el.textContent = msg || '';
+    el.hidden = !msg;
+  }
+
+  function renderStepRows(focusIndex = -1) {
+    if (!ui.editor) return;
+    const steps = ui.editor.steps;
+    const rows = $('#stepRows');
+    rows.innerHTML = steps.map((s, i) => {
+      const options = DURATION_OPTIONS.slice();
+      if (!options.includes(Number(s.minutes))) options.push(Number(s.minutes));
+      const optsHTML = options.sort((a, b) => a - b).map((m) => `<option value="${m}" ${Number(s.minutes) === m ? 'selected' : ''}>${fmtDuration(m)}</option>`).join('');
+      return `<div class="step-edit-row" data-index="${i}">
+        <span class="step-num">${i + 1}</span>
+        <input class="step-name-input" data-step-field="name" value="${esc(s.name)}" maxlength="20" placeholder="这一步要做什么" autocomplete="off" aria-label="第 ${i + 1} 步名称">
+        <select class="duration-select" data-step-field="minutes" aria-label="第 ${i + 1} 步默认时长">${optsHTML}</select>
+        <button class="row-icon-btn up" data-step-action="up" title="上移（变成更早的一步）" aria-label="第 ${i + 1} 步上移" ${i === 0 ? 'disabled' : ''}>${ICON('arrow-up')}</button>
+        <button class="row-icon-btn down" data-step-action="down" title="下移（变成更晚的一步）" aria-label="第 ${i + 1} 步下移" ${i === steps.length - 1 ? 'disabled' : ''}>${ICON('arrow-down')}</button>
+        <button class="row-icon-btn del" data-step-action="del" title="${steps.length <= 1 ? '至少保留一步' : '删除这一步'}" aria-label="删除第 ${i + 1} 步" ${steps.length <= 1 ? 'disabled' : ''}>${ICON('trash')}</button>
+      </div>`;
+    }).join('');
+    if (focusIndex >= 0) {
+      const input = rows.querySelector(`.step-edit-row[data-index="${focusIndex}"] .step-name-input`);
+      if (input) {
+        requestAnimationFrame(() => {
+          input.focus();
+          input.select();
+        });
+      }
+    }
+  }
+
+  function openFlowEditor(flowId, { silent = false } = {}) {
+    const existing = flowId ? state.flows.find((f) => f.id === flowId) : null;
+    if (flowId && !existing) return;
+    ui.editor = existing
+      ? { mode: 'edit', flowId: existing.id, name: existing.name, steps: clone(existing.steps) }
+      : { mode: 'new', flowId: null, name: '', steps: [{ name: '第一步', minutes: 1440 }] };
+    ui.flowEditorOpen = true;
+    $('#flowModalEyebrow').textContent = existing ? '编辑流程' : '新建流程';
+    $('#flowNameInput').value = ui.editor.name;
+    $('#deleteFlowBtn').hidden = !existing;
+    setEditorError('');
+    renderStepRows();
+    openLayer($('#flowLayer'));
+    if (!silent) {
+      setTimeout(() => {
+        const input = $('#flowNameInput');
+        if (input) { input.focus(); input.select(); }
+      }, 220);
+    }
+    refreshAnnotationsSoon();
+  }
+
+  function closeFlowEditor() {
+    closeLayer($('#flowLayer'));
+    ui.flowEditorOpen = false;
+    ui.editor = null;
+    refreshAnnotationsSoon();
+  }
+
+  function saveFlowEditor() {
+    if (!ui.editor) return;
+    const name = String(ui.editor.name || '').trim();
+    const steps = ui.editor.steps.map((s) => ({ name: String(s.name || '').trim(), minutes: Number(s.minutes) }));
+    if (!name) return setEditorError('先给流程起个名字，例如「年度续约流程」。');
+    if (!steps.length) return setEditorError('至少保留一步。');
+    if (steps.some((s) => !s.name)) return setEditorError('每一步都要写清楚要做什么。');
+    if (steps.some((s) => !Number.isFinite(s.minutes) || s.minutes <= 0)) return setEditorError('每步的默认时长需要大于 0。');
+    const mode = ui.editor.mode;
+    const flowId = ui.editor.flowId;
+    const snap = captureSnapshot();
+    if (mode === 'new') {
+      state.flows.push({ id: `flow-${Date.now()}`, name, steps });
+    } else {
+      const flow = state.flows.find((f) => f.id === flowId);
+      if (flow) { flow.name = name; flow.steps = steps; }
+    }
+    closeFlowEditor();
+    renderAll();
+    showActionToast({
+      titleHTML: `流程「${esc(name)}」已保存`,
+      sub: '之后新建的任务按新步骤走；进行中的任务继续用它创建时的步骤',
+      undo: true, snapshot: snap, duration: 5500,
+    });
+  }
+
+  function deleteFlowEditor() {
+    if (!ui.editor || ui.editor.mode !== 'edit') return;
+    const flow = state.flows.find((f) => f.id === ui.editor.flowId);
+    if (!flow) return;
+    const name = flow.name;
+    const snap = captureSnapshot();
+    state.flows = state.flows.filter((f) => f.id !== flow.id);
+    closeFlowEditor();
+    renderAll();
+    showActionToast({
+      titleHTML: `已删除流程「${esc(name)}」`,
+      sub: '用它创建的任务不受影响，仍按原来的步骤继续走',
+      undo: true, snapshot: snap, duration: 5500,
+    });
+  }
+
+  /* ---------------- 添加任务/提醒 ---------------- */
+  function setAddError(msg) {
+    const el = $('#addError');
+    el.textContent = msg || '';
+    el.hidden = !msg;
+  }
+
+  function syncModeChips() {
+    $$('#modeChips .mode-chip').forEach((chip) => {
+      chip.classList.toggle('selected', chip.dataset.mode === ui.add.mode);
+    });
+  }
+
+  function renderAddFields() {
+    const wrap = $('#addFields');
+    const submit = $('#addSubmitBtn');
+    if (ui.add.mode === 'flow') {
+      if (!state.flows.length) {
+        wrap.innerHTML = '<div class="add-empty-flows">还没有可用流程。请先去「流程」页新建一个，或切换到「普通提醒」。</div>';
+        submit.disabled = true;
+        return;
+      }
+      let flow = state.flows.find((f) => f.id === ui.add.flowId);
+      if (!flow) { flow = state.flows[0]; ui.add.flowId = flow.id; }
+      const first = flow.steps[0];
+      wrap.innerHTML = `
+        <div class="add-field-row">
+          <label>用哪个流程</label>
+          <select class="add-select grow" id="addFlowSelect" aria-label="选择流程">
+            ${state.flows.map((f) => `<option value="${esc(f.id)}" ${f.id === flow.id ? 'selected' : ''}>${esc(f.name)}（${f.steps.length} 步）</option>`).join('')}
+          </select>
+          <span class="add-preview">从第 1 步开始</span>
+        </div>
+        <div class="add-field-row">
+          <label>第一步</label>
+          <span class="add-first-step">${esc(first.name)} <b>给 ${fmtDuration(first.minutes)}</b></span>
+          <span class="add-preview">后面的步骤自动排好</span>
+        </div>`;
+      submit.disabled = false;
+    } else {
+      wrap.innerHTML = `
+        <div class="add-field-row">
+          <label>提醒时间</label>
+          <input type="time" class="add-time" id="addTime" value="${esc(ui.add.time)}" aria-label="提醒时间">
+          <select class="add-select" id="addRepeat" aria-label="重复方式">
+            <option value="once" ${ui.add.repeat === 'once' ? 'selected' : ''}>只提醒一次</option>
+            <option value="daily" ${ui.add.repeat === 'daily' ? 'selected' : ''}>每天</option>
+            <option value="workdays" ${ui.add.repeat === 'workdays' ? 'selected' : ''}>每个工作日</option>
+          </select>
+          <span class="add-preview">到点弹 Windows 通知</span>
+        </div>`;
+      submit.disabled = false;
+    }
+  }
+
+  function openAddModal({ flowId = null, title = '' } = {}) {
+    ui.add = {
+      mode: state.flows.length ? 'flow' : 'remind',
+      flowId: (flowId && state.flows.find((f) => f.id === flowId)?.id) || state.flows[0]?.id || null,
+      time: '17:30',
+      repeat: 'once',
+    };
+    $('#addTitleInput').value = title;
+    setAddError('');
+    syncModeChips();
+    renderAddFields();
+    openLayer($('#addLayer'));
+    setTimeout(() => { const input = $('#addTitleInput'); if (input) input.focus(); }, 230);
+  }
+
+  function closeAddModal() {
+    closeLayer($('#addLayer'));
+  }
+
+  function submitAdd() {
+    const titleInput = $('#addTitleInput');
+    const title = titleInput.value.trim();
+    if (!title) {
+      setAddError('先写一下要做什么，例如「给周经理发方案」。');
+      titleInput.focus();
+      return;
+    }
+    const snap = captureSnapshot();
+    if (ui.add.mode === 'flow') {
+      const flow = state.flows.find((f) => f.id === ui.add.flowId);
+      if (!flow) {
+        setAddError('还没有可用流程。请先去「流程」页新建一个，或切换到「普通提醒」。');
+        return;
+      }
+      const steps = clone(flow.steps);
+      const task = {
+        id: `t${++ui.idSeq}`, deal: title, flowId: flow.id, flowName: flow.name,
+        steps, stepIndex: 0, due: addMin(NOW, steps[0].minutes),
+      };
+      state.tasks.push(task);
+      closeAddModal();
+      state.tab = 'today';
+      setTab('today');
+      showActionToast({
+        titleHTML: `已添加「${esc(title)}」`,
+        sub: `第一步：${steps[0].name} · 给 ${fmtDuration(steps[0].minutes)}，${fmtDueShort(task.due)} 到期`,
+        undo: true, snapshot: snap, duration: 6000,
+      });
+    } else {
+      const time = /^\d{2}:\d{2}$/.test(ui.add.time) ? ui.add.time : '17:30';
+      const reminder = { id: `r${++ui.idSeq}`, title, time, repeat: ui.add.repeat };
+      state.reminders.push(reminder);
+      closeAddModal();
+      state.tab = 'today';
+      setTab('today');
+      showActionToast({
+        titleHTML: `已添加提醒「${esc(title)}」`,
+        sub: `${time} · ${repeatLabel(reminder.repeat)} · 到点弹 Windows 通知`,
+        undo: true, snapshot: snap, duration: 6000,
+      });
+    }
+  }
+
+  /* ---------------- 设置 / 窗口 / 托盘 ---------------- */
+  function applySettingsToDOM() {
+    $$('.switch').forEach((sw) => {
+      const key = sw.dataset.setting;
+      sw.setAttribute('aria-checked', String(Boolean(state.settings[key])));
+    });
+  }
+
+  function isTrayCardOpen() { return $('#trayCard').classList.contains('show'); }
+  function hideTrayCard() {
+    $('#trayCard').classList.remove('show');
+    $('#trayApp').classList.remove('active');
+    $('#trayChevron').classList.remove('active');
+  }
+  function showTrayCard() {
+    closeTimePop();
+    renderMiniCards();
+    $('#trayCard').classList.add('show');
+    $('#trayApp').classList.add('active');
+    $('#trayChevron').classList.add('active');
+  }
+  function toggleTrayCard() {
+    if (isTrayCardOpen()) hideTrayCard();
+    else showTrayCard();
+  }
+
+  function updateDeskCardUI() {
+    const on = Boolean(state.settings.desktopCard);
+    document.body.classList.toggle('has-desk-card', on);
+    document.body.classList.toggle('win-max', ui.winState === 'max');
+    const btn = $('#btnPinDesk');
+    if (!btn) return;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+    const tip = on ? '已在桌面显示今日卡片（点击取消）' : '钉到桌面（显示今日卡片）';
+    btn.title = tip;
+    btn.setAttribute('aria-label', tip);
+  }
+
+  function updateWindowUI() {
+    const hidden = ui.winState === 'min' || ui.winState === 'tray';
+    $('#winFit').classList.toggle('minimized', hidden);
+    $('#taskbarApp').classList.toggle('minimized', hidden);
+    const isMax = ui.winState === 'max';
+    $('#maxIcon use').setAttribute('href', isMax ? '#i-restore' : '#i-max');
+    $('#btnMax').title = isMax ? '向下还原' : '最大化';
+    $('#btnMax').setAttribute('aria-label', isMax ? '向下还原' : '最大化');
+    $('#taskbarApp').title = hidden ? '流转 — 点击恢复窗口' : '流转 — 点击最小化';
+  }
+
+  function layout() {
+    const stage = $('#stage');
+    const fit = $('#winFit');
+    const win = $('#appWindow');
+    const rect = stage.getBoundingClientRect();
+    const availW = Math.max(280, rect.width - 32);
+    const availH = Math.max(200, rect.height - 16);
+    let scale;
+    if (ui.winState === 'max') scale = Math.min(availW / 1120, availH / 700, 1.38);
+    else scale = Math.min(1, availW / 1120, availH / 700);
+    scale = Math.max(0.32, scale);
+    ui.scale = scale;
+    fit.style.width = `${1120 * scale}px`;
+    fit.style.height = `${700 * scale}px`;
+    win.style.transform = `scale(${scale})`;
+    scheduleAnnoDraw();
+  }
+
+  function restoreWindow() {
+    ui.winState = 'normal';
+    hideTrayCard();
+    updateWindowUI();
+    updateDeskCardUI();
+    layout();
+  }
+
+  function minimizeWindow() {
+    if (ui.winState === 'min') return;
+    ui.winState = 'min';
+    hideTrayCard();
+    closeTimePop();
+    updateWindowUI();
+    updateDeskCardUI();
+    layout();
+  }
+
+  function toggleMaximize() {
+    if (ui.winState === 'min' || ui.winState === 'tray') return;
+    ui.winState = ui.winState === 'max' ? 'normal' : 'max';
+    updateWindowUI();
+    updateDeskCardUI();
+    layout();
+  }
+
+  function closeToTray() {
+    ui.winState = 'tray';
+    hideTrayCard();
+    closeTimePop();
+    updateWindowUI();
+    updateDeskCardUI();
+    layout();
+    showSimpleToast('已收起到托盘，计时继续', state.settings.desktopCard ? '桌面卡片还在左侧 · 单击托盘图标看今日卡片' : '单击托盘图标看今日待办卡片，双击卡片打开主窗口', 3600);
+  }
+
+  function openFromMiniCard(e) {
+    if (e.target.closest('button')) return;
+    hideTrayCard();
+    leaveAnnoForFreeUse();
+    restoreWindow();
+    setTab('today');
+  }
+
+  function previewDesktopCard() {
+    leaveAnnoForFreeUse();
+    if (ui.winState === 'tray' && !isTrayCardOpen()) {
+      restoreWindow();
+      setTab('today');
+      return;
+    }
+    hideTrayCard();
+    if (!state.settings.desktopCard) {
+      state.settings.desktopCard = true;
+      applySettingsToDOM();
+    }
+    setTab('today');
+    ui.winState = 'tray';
+    updateWindowUI();
+    updateDeskCardUI();
+    layout();
+    showSimpleToast('桌面卡片已钉在桌面左侧', '点圆圈直接完成 · 双击卡片打开主窗口', 3200);
+  }
+
+  function previewTrayCard() {
+    leaveAnnoForFreeUse();
+    toggleTrayCard();
+  }
+
+  function toggleDesktopCard() {
+    const next = !state.settings.desktopCard;
+    state.settings.desktopCard = next;
+    applySettingsToDOM();
+    updateDeskCardUI();
+    layout();
+    showSimpleToast(
+      next ? '已钉到桌面' : '已从桌面取消卡片',
+      next ? '今日待办按优先级显示在桌面左侧，双击卡片可打开主窗口' : '需要时点窗口右上角的图钉再钉上',
+      3000
+    );
+  }
+
+  function openDrawer() { openLayer($('#drawerLayer')); }
+  function closeDrawer() { closeLayer($('#drawerLayer')); }
+
+  /* ---------------- 系统通知预览 ---------------- */
+  function hideSysToast() {
+    $('#sysToast').classList.remove('show');
+    if (ui.sysTimer) clearTimeout(ui.sysTimer);
+    ui.sysTimer = null;
+  }
+
+  function showSysToast() {
+    const sorted = sortedTasks();
+    const focus = sorted[0] || null;
+    const overdueCount = state.tasks.filter((t) => t.due.getTime() < NOW.getTime()).length;
+    $('#sysToastTime').textContent = hhmm(NOW);
+    let title;
+    let body;
+    if (focus) {
+      const step = focus.steps[focus.stepIndex];
+      title = `早上好，今天有 ${state.tasks.length} 个节点要推进`;
+      const diffMin = (focus.due.getTime() - NOW.getTime()) / 60000;
+      const status = diffMin < 0
+        ? `<b>已超时 ${fmtSpan(-diffMin)}</b>`
+        : `${fmtDueShort(focus.due)} 到期`;
+      body = `${overdueCount ? `有 <b>${overdueCount} 个节点已超时</b>。` : ''}最急的是「${esc(focus.deal)}」走到「${esc(step.name)}」，${status}。${state.reminders.length ? `今天还有 ${state.reminders.length} 条提醒。` : ''}`;
+    } else if (state.reminders.length) {
+      title = '早上好，今天没有要推进的节点';
+      body = `今天有 ${state.reminders.length} 条提醒，到点会弹通知。`;
+    } else {
+      title = '早上好，今天都清空了';
+      body = '没有要推进的节点，也没有提醒。安心收工。';
+    }
+    $('#sysToastTitle').textContent = title;
+    $('#sysToastBody').innerHTML = body;
+    $('#sysToast').classList.add('show');
+    if (ui.sysTimer) clearTimeout(ui.sysTimer);
+    ui.sysTimer = setTimeout(hideSysToast, 14000);
+  }
+
+  /* ---------------- 交互标注 ---------------- */
+  const ANNOT_SCENES = {
+    today: {
+      title: '今天页 · 交互标注',
+      subtitle: '虚线把界面元素和右侧说明连起来；左侧原型仍可点击。',
+      items: [
+        {
+          n: 1, title: '窗口按钮与标题栏', selector: '.win-controls',
+          paras: [
+            ['操作', '最小化到任务栏 / 最大化 / × 关闭。拖动标题栏移动窗口，双击标题栏也可最大化。'],
+            ['逻辑', '× 默认关闭到系统托盘（可改），计时和提醒不停；点托盘或任务栏图标恢复。悬停亮浅底、× 变红，按下缩到 96%。', 'motion'],
+          ],
+        },
+        {
+          n: 2, title: '只留三个页签', selector: '.tabs',
+          paras: [
+            ['作用', '今天 / 全部 / 流程。打开永远先看「今天」；另外两页只负责补看全部和处理流程模板，不做看板、日历、四象限。'],
+            ['动效', '切换时当前页签成白底小卡片，内容 180ms 淡入上滑，一眼知道自己在哪。', 'motion'],
+          ],
+        },
+        {
+          n: 3, title: '今天：一屏看完', selector: '.today-head',
+          paras: [
+            ['作用', '清单只回答三件事：现在做什么、下一步做什么、什么时候到期。最急的自动排到第一并放大，其余收成紧凑行。'],
+            ['逻辑', '按到期时间自动排序；没有要推进的任务时显示空状态，提醒区仍然保留。'],
+          ],
+        },
+        {
+          n: 4, title: '晨间简报', selector: '.brief-strip',
+          paras: [
+            ['作用', '每天第一次打开时，这里和 Windows 系统通知同时汇总：今天几个节点、几条提醒、最急哪一件。'],
+            ['交互', '点任务直接开始，点右边 × 收起；完成或改期后简报会同步更新。'],
+          ],
+        },
+        {
+          n: 5, title: '唯一的主动作：点一下大圆点', selector: '.focus-card .check.big',
+          paras: [
+            ['操作', '点一下 = 完成当前步骤 → 自动进入下一步 → 按下一步的默认时长重新计时。没有确认弹窗，也不用选菜单。'],
+            ['动效', '圆点悬停变实心绿、按下回弹；卡片轻闪并自动重排，底部浮出 6 秒「撤销」。', 'motion'],
+          ],
+        },
+        {
+          n: 6, title: '下一步预告', selector: '.focus-card .task-next',
+          paras: [
+            ['作用', '点击之前就告诉你下一步做什么、给多久（这里是「提交报价审批 · 给 1 天」）。点完后它变成当前步骤，新的下一步又接在后面。'],
+            ['逻辑', '最后一步会显示「完成并归档」，点完直接进「全部 → 已完成」，不会多问一句。'],
+          ],
+        },
+        {
+          n: 7, title: '时间胶囊与到期', selector: '.focus-card .task-side',
+          paras: [
+            ['操作', '显示到期时间和剩余 / 超时；超时变琥珀色并自动置顶。点时间胶囊可「延后 1 小时 / 改到明天 10:00 / 按当前步骤重新计时」。'],
+            ['逻辑', '正式客户端每 30 秒刷新一次显示，不跳秒；超时不会打断你，只变颜色和排到最上面。'],
+          ],
+        },
+        {
+          n: 8, title: '普通提醒混在今天', selector: '#reminderList',
+          paras: [
+            ['作用', '提醒任务不需要流程：到点弹 Windows 通知。点圆圈算完成一次；重复提醒自动排下一次（例如每个工作日 17:30）。'],
+            ['逻辑', '与流程任务共用同一个清单和「点圆圈」手势，不用学两套操作。'],
+          ],
+        },
+        {
+          n: 9, title: '底部添加栏', selector: '#quickAddBtn',
+          paras: [
+            ['操作', '只用一个输入框添加：输入做什么，选「按流程推进」或「普通提醒」，回车保存。按流程会从第 1 步开始，后面自动排好。'],
+            ['逻辑', '正式客户端快捷键 Ctrl + N；原型里直接按 N 也可以。Esc 取消。', 'motion'],
+          ],
+        },
+      ],
+    },
+    flow: {
+      title: '流程编辑 · 交互标注',
+      subtitle: '一张有序清单就是一个流程：改顺序，就是改下一步。',
+      items: [
+        {
+          n: 1, title: '窗口按钮仍然可用', selector: '.win-controls',
+          paras: [
+            ['操作', '最小化 / 最大化 / 关闭到托盘。'],
+            ['逻辑', '关闭后计时和提醒继续；正在编辑的内容需要点「保存」才生效。'],
+          ],
+        },
+        {
+          n: 2, title: '流程名称', selector: '#flowNameInput',
+          paras: [
+            ['作用', '给流程起个一眼能懂的名字，例如「年度续约流程」；新建任务时在下拉框里选它。'],
+            ['逻辑', '重命名不影响已经创建的任务，它们保留自己的步骤快照。'],
+          ],
+        },
+        {
+          n: 3, title: '步骤清单：顺序就是「下一步」', selector: '#stepRows',
+          paras: [
+            ['作用', '每一行是一步。做完这一行，自动进入下一行；最后一行做完，任务归档。想改下一步，只要把对应行上移或下移。'],
+            ['逻辑', '没有箭头连线、条件分支或画布；销售流程保持一条直线，学习和修改成本最低。'],
+          ],
+        },
+        {
+          n: 4, title: '调整顺序 / 删除一步', selector: '#stepRows .step-edit-row:first-child .row-icon-btn.down',
+          paras: [
+            ['操作', '每行右边有 ↑ ↓ 和删除。上移让这一步更早发生，下移让它更晚发生；下一步关系自动跟着变。'],
+            ['动效', '行移动 180ms 滑动重排；至少保留一步时删除按钮才可用；误删可在保存后的 5.5 秒内撤销。', 'motion'],
+          ],
+        },
+        {
+          n: 5, title: '每步默认时长', selector: '#stepRows .step-edit-row:first-child .duration-select',
+          paras: [
+            ['作用', '30 分钟到 1 周任选。任务点完上一步后，下一步的到期时间 = 点击时刻 + 这里的时长。'],
+            ['逻辑', '超时变琥珀色并自动置顶；到时仍可点时间胶囊临时改期，不改流程默认值。'],
+          ],
+        },
+        {
+          n: 6, title: '添加一步', selector: '#addStepBtn',
+          paras: [
+            ['操作', '点一下就多一行，默认 1 天，可以马上改名或改时长。'],
+            ['逻辑', '新增行在最后；如果想让它更早发生，用 ↑ 移到想要的位置即可。'],
+          ],
+        },
+        {
+          n: 7, title: '保存只影响以后新建的任务', selector: '.flow-modal-foot',
+          paras: [
+            ['逻辑', '保存后新任务按新流程走；正在进行中的任务继续用它创建时的步骤，不会被中途改乱。删除流程也不会删除已创建的任务。'],
+            ['动效', '保存后弹窗滑出，底部浮出带「撤销」的结果提示。', 'motion'],
+          ],
+        },
+      ],
+    },
+    desktop: {
+      title: '桌面卡片 · 交互标注',
+      subtitle: '钉在桌面上的今日待办：点圆圈直接推进，双击卡片打开主窗口。',
+      items: [
+        {
+          n: 1, title: '钉在桌面的今日卡片', selector: '#deskCard',
+          paras: [
+            ['作用', '不打开主窗口，也能看到今天要推进的事。点主窗口右上角的图钉、卡片上的「钉在桌面」或设置里的「在桌面显示今日卡片」随时取消；再点图钉或设置可钉回。'],
+            ['逻辑', '窗口打开时卡片留在桌面左侧，窗口自动让出位置；最大化时暂时收起；最小化或关闭到托盘后，卡片仍留在桌面上。'],
+          ],
+        },
+        {
+          n: 2, title: '优先级：最急的排最上面', selector: '#deskCard .dk-summary',
+          paras: [
+            ['作用', '只列今天要推进的流程任务，按优先级从上到下排：已超时最优先，其余按到期时间从早到晚。'],
+            ['逻辑', 'P1、P2、P3 是顺序编号；完成一条就自动重排，下一条顶上来。下方仍会汇总今天的提醒条数。'],
+          ],
+        },
+        {
+          n: 3, title: '第一件自动放大', selector: '#deskCard .dk-task.is-first',
+          paras: [
+            ['作用', '最该先做的那一件放大显示：当前步骤、下一步做什么、给多久，一眼全部看到；其余事项收成紧凑行。'],
+            ['动效', '完成后卡片自动重排：新置顶项淡入，其余行轻滑补位，不需要手动刷新。', 'motion'],
+          ],
+        },
+        {
+          n: 4, title: '点一下大圆圈，直接推进', selector: '#deskCard .dk-task.is-first .check.big',
+          paras: [
+            ['操作', '单击圆圈 = 完成当前步骤 → 自动进入下一步 → 按下一步默认时长重新计时。不用先打开主窗口，也没有确认弹窗。'],
+            ['动效', '悬停变实心绿、按下回弹；圆点转一圈，屏幕底部浮出 6 秒「撤销」条。', 'motion'],
+          ],
+        },
+        {
+          n: 5, title: '下一步预告就在眼前', selector: '#deskCard .dk-task.is-first .dk-next',
+          paras: [
+            ['作用', '点之前就告诉你下一步做什么、给多久（这里是「提交报价审批 · 给 1 天」）；最后一步显示「完成并归档」。'],
+            ['逻辑', '点完后，这一步变成当前步骤，新的下一步接在后面；整条流程与主窗口完全同步。'],
+          ],
+        },
+        {
+          n: 6, title: '超时和到期时间一眼看到', selector: '#deskCard .dk-task.is-first .time-chip',
+          paras: [
+            ['作用', '已超时用琥珀色标出并排到最前；其余直接显示今天/明天的到期时刻，如「今天 16:30」。'],
+            ['逻辑', '桌面卡片上时间胶囊只读，避免误触改期；要改期请双击卡片打开主窗口，再点时间胶囊操作。'],
+          ],
+        },
+        {
+          n: 7, title: '两个手势：点圆圈 / 双击卡片', selector: '#deskCard .dk-foot',
+          paras: [
+            ['操作', '点圆圈 = 完成当前步骤；双击卡片任意非按钮区域 = 打开主窗口并回到「今天」。'],
+            ['逻辑', '单击卡片空白处不跳转，避免误触；双击圆圈也不会触发打开窗口。'],
+          ],
+        },
+        {
+          n: 8, title: '和托盘、主窗口是一套数据', selector: '#trayApp',
+          paras: [
+            ['逻辑', '桌面卡片、托盘卡片、主窗口共用同一份任务：在任何一处完成或撤销，另外两处同时更新；计时在后台继续跑。'],
+            ['操作', '单击托盘图标可再弹出托盘卡片；主窗口收起到任务栏后，点任务栏图标也能恢复。'],
+          ],
+        },
+      ],
+    },
+    tray: {
+      title: '托盘卡片 · 交互标注',
+      subtitle: '单击托盘图标弹出可交互的待办卡片：点圆圈完成，双击卡片打开主程序。',
+      items: [
+        {
+          n: 1, title: '单击托盘图标：弹出 / 收起卡片', selector: '#trayApp',
+          paras: [
+            ['操作', '单击托盘里的「流」图标，弹出或收起今日待办卡片；角标数字是今天未完成的事项数。'],
+            ['逻辑', '不再弹「程序还在后台运行」的提示，托盘单击直接给一张能操作的待办卡片；点旁边的小箭头也有同样效果。'],
+          ],
+        },
+        {
+          n: 2, title: '托盘卡片：今天的事项按优先级排', selector: '#trayCard',
+          paras: [
+            ['作用', '列出今天要推进的全部事项，按优先级排序：已超时最优先，其余到期越早越靠前。每条显示当前步骤、下一步和给多久。'],
+            ['逻辑', '卡片高度随事项数量自适应，超过约 4 条可在卡片内滚动；没有要推进的事项时显示空状态，提醒条数仍保留在摘要里。'],
+          ],
+        },
+        {
+          n: 3, title: '标题与收起', selector: '#trayCard .dk-head',
+          paras: [
+            ['操作', '点右上角 × 收起卡片；点卡片外的任何地方或按 Esc 也会收起。'],
+            ['动效', '弹出从右下角向上淡入并缩放（约 220ms）；收起反向播放；悬停图标时整个胶囊浅亮。', 'motion'],
+          ],
+        },
+        {
+          n: 4, title: '双击卡片 → 打开主程序', selector: '#trayCard .dk-summary',
+          paras: [
+            ['操作', '双击卡片任意非按钮区域，立即恢复并打开主窗口的「今天」页；托盘卡片同时收起。'],
+            ['逻辑', '单击卡片本身不打开窗口，避免误触；点在圆圈、× 等按钮上双击不会触发跳转，只有双击空白/文字区域才打开主程序。'],
+          ],
+        },
+        {
+          n: 5, title: '在卡片里点圆圈，直接完成', selector: '#trayCard .dk-task.is-first .check.big',
+          paras: [
+            ['操作', '单击圆圈 = 完成当前步骤 → 自动进入下一步并重新计时；卡片原地刷新并重排，不用打开主窗口。'],
+            ['动效', '悬停变实心绿、按下回弹；完成后下一条顶上来；屏幕底部出现 6 秒撤销条——窗口没打开也看得到。', 'motion'],
+          ],
+        },
+        {
+          n: 6, title: '下一步做什么、给多久', selector: '#trayCard .dk-task.is-first .dk-next',
+          paras: [
+            ['作用', '每条都写着「下一步 + 给多久」，右侧时间胶囊显示到期时间；最后一步显示「完成并归档」。'],
+            ['逻辑', '走完最后一步后，事项从卡片消失，归到主窗口的「全部 → 已完成」，随时可恢复。'],
+          ],
+        },
+        {
+          n: 7, title: '优先级与超时颜色', selector: '#trayCard .dk-task.is-first .time-chip',
+          paras: [
+            ['逻辑', '优先级 = 紧急程度：已超时排最前并用琥珀色标出，其余按到期时间从早到晚；P1、P2… 是顺序编号。'],
+            ['作用', '摘要里同时显示「几件要推进 / 几个已超时 / 几条提醒」，不用打开主窗口就能判断今天忙不忙。'],
+          ],
+        },
+        {
+          n: 8, title: '和主窗口共用同一份数据', selector: '#trayCard .dk-list',
+          paras: [
+            ['逻辑', '卡片和主窗口、桌面卡片实时同步：在卡片里完成后，主窗口的清单、晨间简报和计数同时更新。'],
+            ['边界', '卡片只做三件事：看优先级、点圆圈完成、双击打开主程序；改期、编辑流程、看全部和设置仍然回主窗口处理。'],
+          ],
+        },
+      ],
+    },
+  };
+
+  const ANNO_SCENE_KEYS = ['today', 'flow', 'desktop', 'tray'];
+  function syncAnnoSceneClass(scene) {
+    ANNO_SCENE_KEYS.forEach((key) => document.body.classList.toggle(`scene-${key}`, key === scene));
+  }
+
+  function pickAnnoScene() {
+    if (ui.flowEditorOpen) return 'flow';
+    if (isTrayCardOpen()) return 'tray';
+    if ((ui.winState === 'min' || ui.winState === 'tray') && state.settings.desktopCard) return 'desktop';
+    return 'today';
+  }
+
+  function annoScene() {
+    return ui.annoKind || 'today';
+  }
+
+  let annoRaf = null;
+  let annoTimers = [];
+
+  function scheduleAnnoDraw() {
+    if (!document.body.classList.contains('anno-mode')) return;
+    if (annoRaf) cancelAnimationFrame(annoRaf);
+    annoRaf = requestAnimationFrame(() => {
+      annoRaf = null;
+      drawAnnoLines();
+    });
+  }
+
+  function drawAnnoLines() {
+    if (!document.body.classList.contains('anno-mode')) return;
+    const svg = $('#annoLinks');
+    const scene = ANNOT_SCENES[annoScene()];
+    if (!scene) return;
+    const cardsWrap = $('#annoCards');
+    const wrapRect = cardsWrap.getBoundingClientRect();
+    const frag = [];
+    scene.items.forEach((item) => {
+      const card = cardsWrap.querySelector(`[data-anno-card="${item.n}"]`);
+      const target = document.querySelector(item.selector);
+      if (!card || !target) return;
+      const tr = target.getBoundingClientRect();
+      const cr = card.getBoundingClientRect();
+      if (tr.width < 1 || tr.height < 1) return;
+      if (cr.bottom < wrapRect.top + 2 || cr.top > wrapRect.bottom - 2) return;
+      const tx = tr.right;
+      const ty = tr.top + tr.height * 0.5;
+      const cx = cr.left - 2;
+      const cy = cr.top + cr.height * 0.5;
+      const dx = cx - tx;
+      const bend = Math.max(28, Math.min(120, dx * 0.42));
+      const d = `M ${tx.toFixed(1)} ${ty.toFixed(1)} C ${(tx + bend).toFixed(1)} ${ty.toFixed(1)}, ${(cx - Math.max(18, dx * 0.18)).toFixed(1)} ${cy.toFixed(1)}, ${cx.toFixed(1)} ${cy.toFixed(1)}`;
+      frag.push(`<path d="${d}" fill="none" stroke="#fffdf9" stroke-width="4.5" stroke-linecap="round" opacity="0.72"/>`);
+      frag.push(`<path d="${d}" fill="none" stroke="#e6582f" stroke-width="1.55" stroke-dasharray="6 5" stroke-linecap="round" opacity="0.88"/>`);
+      frag.push(`<circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="5" fill="#fffdf9"/>`);
+      frag.push(`<circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="3.2" fill="#e6582f"/>`);
+    });
+    svg.innerHTML = frag.join('');
+  }
+
+  function renderAnnotations() {
+    if (!document.body.classList.contains('anno-mode')) return;
+    $$('.anno-anchor').forEach((el) => el.classList.remove('anno-anchor'));
+    const sceneKey = annoScene();
+    const scene = ANNOT_SCENES[sceneKey];
+    if (!scene) return;
+    syncAnnoSceneClass(sceneKey);
+    const cardsWrap = $('#annoCards');
+    $('#annoTitle').textContent = scene.title;
+    $('#annoSubtitle').textContent = scene.subtitle;
+    const scrollTop = cardsWrap.scrollTop;
+    cardsWrap.innerHTML = scene.items.map((item) => {
+      const paras = item.paras.map(([label, text, cls]) => `<p><span class="a-k ${cls || ''}">${esc(label)}</span>${esc(text)}</p>`).join('');
+      return `<div class="anno-card" data-anno-card="${item.n}">
+        <span class="anno-num">${item.n}</span>
+        <h3>${esc(item.title)}</h3>
+        ${paras}
+      </div>`;
+    }).join('');
+    cardsWrap.scrollTop = scrollTop;
+    scene.items.forEach((item) => {
+      const target = document.querySelector(item.selector);
+      if (target) target.classList.add('anno-anchor');
+    });
+    scheduleAnnoDraw();
+  }
+
+  function refreshAnnotationsSoon() {
+    if (!document.body.classList.contains('anno-mode')) return;
+    renderAnnotations();
+    annoTimers.forEach(clearTimeout);
+    annoTimers = [];
+    annoTimers.push(setTimeout(() => { drawAnnoLines(); }, 80));
+    annoTimers.push(setTimeout(() => { layout(); drawAnnoLines(); }, 340));
+    drawAnnoLines();
+  }
+
+  function applyAnnoMode(on) {
+    document.body.classList.toggle('anno-mode', on);
+    if (on) {
+      ui.annoKind = pickAnnoScene();
+      syncAnnoSceneClass(ui.annoKind);
+    } else {
+      syncAnnoSceneClass(null);
+      $$('.anno-anchor').forEach((el) => el.classList.remove('anno-anchor'));
+      $('#annoCards').innerHTML = '';
+      $('#annoLinks').innerHTML = '';
+    }
+    layout();
+    if (on) {
+      renderAnnotations();
+      refreshAnnotationsSoon();
+    } else {
+      closeTimePop();
+    }
+    setTimeout(() => { layout(); if (document.body.classList.contains('anno-mode')) drawAnnoLines(); }, 360);
+  }
+
+  function leaveAnnoForFreeUse() {
+    if (document.body.classList.contains('anno-mode')) applyAnnoMode(false);
+  }
+
+  /* ---------------- 重置原型 ---------------- */
+  function resetDemo() {
+    const wasAnno = document.body.classList.contains('anno-mode');
+    state = makeInitialState();
+    ui.idSeq = 100;
+    ui.lastFocusId = undefined;
+    clearJustAdvanced();
+    ui.flowEditorOpen = false;
+    ui.annoKind = 'today';
+    ui.editor = null;
+    ui.winState = 'normal';
+    ui.add = { mode: 'flow', flowId: null, time: '17:30', repeat: 'once' };
+    hideActionToast();
+    closeTimePop();
+    hideTrayCard();
+    hideSysToast();
+    closeLayer($('#flowLayer'));
+    closeLayer($('#addLayer'));
+    closeLayer($('#drawerLayer'));
+    applySettingsToDOM();
+    updateWindowUI();
+    updateDeskCardUI();
+    setTab('today');
+    layout();
+    if (wasAnno) applyAnnoMode(true);
+    setTimeout(() => {
+      layout();
+      if (document.body.classList.contains('anno-mode')) {
+        renderAnnotations();
+        refreshAnnotationsSoon();
+      }
+    }, 320);
+  }
+
+  /* ---------------- 事件绑定 ---------------- */
+  function bindEvents() {
+    // tabs：标注模式下切换页签 = 离开标注，避免说明和页面对不上
+    $$('.tab').forEach((btn) => btn.addEventListener('click', () => {
+      if (document.body.classList.contains('anno-mode')) applyAnnoMode(false);
+      setTab(btn.dataset.tab);
+    }));
+
+    // top buttons：标注模式下要操作这些入口时，自动退出标注
+    $('#btnNew').addEventListener('click', () => { leaveAnnoForFreeUse(); openAddModal(); });
+    $('#btnSettings').addEventListener('click', () => { leaveAnnoForFreeUse(); openDrawer(); });
+    $('#btnPinDesk').addEventListener('click', () => { leaveAnnoForFreeUse(); toggleDesktopCard(); });
+    $('#deskUnpin').addEventListener('click', () => { leaveAnnoForFreeUse(); toggleDesktopCard(); });
+    $('#btnNewFlow').addEventListener('click', () => { leaveAnnoForFreeUse(); openFlowEditor(null); });
+    $('#quickAddBtn').addEventListener('click', () => { leaveAnnoForFreeUse(); openAddModal(); });
+    $('#briefClose').addEventListener('click', () => {
+      state.briefDismissed = true;
+      renderToday();
+      if (document.body.classList.contains('anno-mode')) refreshAnnotationsSoon();
+    });
+
+    // 完成任务：主窗口、桌面卡片、托盘卡片共用同一套动作
+    const handleTaskClick = (e) => {
+      const actionEl = e.target.closest('[data-action]');
+      if (actionEl) {
+        const { action, id } = actionEl.dataset;
+        if (action === 'advance') { advanceTask(id); return; }
+        if (action === 'time') { openTimePop(id, actionEl); return; }
+        if (action === 'remind') { completeReminder(id); return; }
+        if (action === 'restore') { restoreCompleted(id); return; }
+      }
+    };
+    // content delegation (today, all, flow list)
+    $('#content').addEventListener('click', (e) => {
+      handleTaskClick(e);
+      const editBtn = e.target.closest('[data-edit-flow]');
+      if (editBtn) { leaveAnnoForFreeUse(); openFlowEditor(editBtn.dataset.editFlow); return; }
+    });
+    // 桌面卡片：点圆圈完成当前步骤；双击空白处打开主窗口
+    $('#deskCard').addEventListener('click', handleTaskClick);
+    $('#trayCard').addEventListener('click', handleTaskClick);
+    $('#deskCard').addEventListener('dblclick', openFromMiniCard);
+    $('#trayCard').addEventListener('dblclick', openFromMiniCard);
+
+    // undo
+    $('#toastUndo').addEventListener('click', () => {
+      if (!ui.toast.snapshot) return;
+      const snap = ui.toast.snapshot;
+      hideActionToast();
+      restoreSnapshot(snap);
+      clearJustAdvanced();
+      renderAll();
+      showSimpleToast('已撤销，回到上一步', '按原计划继续推进', 2600);
+    });
+
+    // flow modal
+    $('#flowCloseBtn').addEventListener('click', closeFlowEditor);
+    $('#flowCancelBtn').addEventListener('click', closeFlowEditor);
+    $('#flowLayer').addEventListener('click', (e) => { if (e.target === $('#flowLayer')) closeFlowEditor(); });
+    $('#flowSaveBtn').addEventListener('click', saveFlowEditor);
+    $('#deleteFlowBtn').addEventListener('click', deleteFlowEditor);
+    $('#flowNameInput').addEventListener('input', (e) => {
+      if (ui.editor) ui.editor.name = e.target.value;
+      setEditorError('');
+    });
+    $('#addStepBtn').addEventListener('click', () => {
+      if (!ui.editor) return;
+      ui.editor.steps.push({ name: '新步骤', minutes: 1440 });
+      setEditorError('');
+      const idx = ui.editor.steps.length - 1;
+      renderStepRows(idx);
+    });
+    $('#stepRows').addEventListener('input', (e) => {
+      const row = e.target.closest('.step-edit-row');
+      if (!row || !ui.editor) return;
+      const idx = Number(row.dataset.index);
+      if (e.target.matches('.step-name-input')) {
+        ui.editor.steps[idx].name = e.target.value;
+        setEditorError('');
+      }
+    });
+    $('#stepRows').addEventListener('change', (e) => {
+      const row = e.target.closest('.step-edit-row');
+      if (!row || !ui.editor) return;
+      const idx = Number(row.dataset.index);
+      if (e.target.matches('.duration-select')) {
+        ui.editor.steps[idx].minutes = Number(e.target.value);
+        setEditorError('');
+      }
+    });
+    $('#stepRows').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-step-action]');
+      if (!btn || !ui.editor) return;
+      const row = btn.closest('.step-edit-row');
+      if (!row) return;
+      const idx = Number(row.dataset.index);
+      const action = btn.dataset.stepAction;
+      const steps = ui.editor.steps;
+      if (action === 'up' && idx > 0) {
+        [steps[idx - 1], steps[idx]] = [steps[idx], steps[idx - 1]];
+        renderStepRows(idx - 1);
+      } else if (action === 'down' && idx < steps.length - 1) {
+        [steps[idx + 1], steps[idx]] = [steps[idx], steps[idx + 1]];
+        renderStepRows(idx + 1);
+      } else if (action === 'del' && steps.length > 1) {
+        steps.splice(idx, 1);
+        renderStepRows();
+      }
+      setEditorError('');
+      refreshAnnotationsSoon();
+    });
+
+    // add modal
+    $('#addCloseBtn').addEventListener('click', closeAddModal);
+    $('#addCancelBtn').addEventListener('click', closeAddModal);
+    $('#addSubmitBtn').addEventListener('click', submitAdd);
+    $('#addLayer').addEventListener('click', (e) => { if (e.target === $('#addLayer')) closeAddModal(); });
+    $('#addLayer').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.target.id === 'addTitleInput' || e.target.id === 'addTime')) {
+        e.preventDefault();
+        submitAdd();
+      }
+    });
+    $('#addTitleInput').addEventListener('input', () => setAddError(''));
+    $('#modeChips').addEventListener('click', (e) => {
+      const chip = e.target.closest('.mode-chip');
+      if (!chip) return;
+      ui.add.mode = chip.dataset.mode;
+      setAddError('');
+      syncModeChips();
+      renderAddFields();
+    });
+    $('#addFields').addEventListener('input', (e) => {
+      if (e.target.id === 'addTime') ui.add.time = e.target.value;
+    });
+    $('#addFields').addEventListener('change', (e) => {
+      if (e.target.id === 'addFlowSelect') {
+        ui.add.flowId = e.target.value;
+        renderAddFields();
+      } else if (e.target.id === 'addRepeat') {
+        ui.add.repeat = e.target.value;
+      }
+    });
+
+    // settings
+    $('#drawerCloseBtn').addEventListener('click', closeDrawer);
+    $('#drawerLayer').addEventListener('click', (e) => { if (e.target === $('#drawerLayer')) closeDrawer(); });
+    $('.settings-drawer').addEventListener('click', (e) => {
+      const sw = e.target.closest('.switch');
+      if (!sw) return;
+      const key = sw.dataset.setting;
+      const next = sw.getAttribute('aria-checked') !== 'true';
+      sw.setAttribute('aria-checked', String(next));
+      state.settings[key] = next;
+      if (key === 'brief') renderAll();
+      if (key === 'desktopCard') {
+        updateDeskCardUI();
+        layout();
+        showSimpleToast(
+          next ? '已钉到桌面' : '已从桌面取消卡片',
+          next ? '今日待办按优先级显示在桌面左侧，双击卡片可打开主窗口' : '需要时点窗口右上角的图钉再钉上',
+          3000
+        );
+      }
+    });
+
+    // window + taskbar + tray
+    $('#btnMin').addEventListener('click', minimizeWindow);
+    $('#btnMax').addEventListener('click', toggleMaximize);
+    $('#btnClose').addEventListener('click', closeToTray);
+    $('#titlebar').addEventListener('dblclick', (e) => {
+      if (e.target.closest('button')) return;
+      toggleMaximize();
+    });
+    $('#taskbarApp').addEventListener('click', () => {
+      leaveAnnoForFreeUse();
+      if (ui.winState === 'min' || ui.winState === 'tray') restoreWindow();
+      else minimizeWindow();
+      updateWindowUI();
+    });
+    $('#trayApp').addEventListener('click', () => {
+      if (document.body.classList.contains('anno-mode')) return;
+      toggleTrayCard();
+    });
+    $('#trayChevron').addEventListener('click', () => {
+      if (document.body.classList.contains('anno-mode')) return;
+      toggleTrayCard();
+    });
+    $('#trayCardClose').addEventListener('click', hideTrayCard);
+
+    // prototype chrome
+    $('#btnPreviewDesk').addEventListener('click', previewDesktopCard);
+    $('#btnPreviewTray').addEventListener('click', previewTrayCard);
+    $('#btnPreviewNotify').addEventListener('click', () => showSysToast());
+    $('#btnReset').addEventListener('click', resetDemo);
+    $('#btnAnnot').addEventListener('click', () => {
+      if ((ui.winState === 'min' || ui.winState === 'tray') && !state.settings.desktopCard) restoreWindow();
+      const enteringTray = isTrayCardOpen();
+      const enteringDesktop = !enteringTray && (ui.winState === 'min' || ui.winState === 'tray');
+      if (!ui.flowEditorOpen && state.tab !== 'today' && !enteringTray && !enteringDesktop) setTab('today');
+      applyAnnoMode(true);
+    });
+    $('#annoExitBtn').addEventListener('click', () => applyAnnoMode(false));
+    $('#annoCards').addEventListener('scroll', scheduleAnnoDraw, { passive: true });
+
+    // simulated Windows notification
+    $('#sysToastClose').addEventListener('click', hideSysToast);
+    $('#sysToastLater').addEventListener('click', () => {
+      hideSysToast();
+      showSimpleToast('已稍后 10 分钟', '原型演示：10:55 会再次提醒', 2800);
+    });
+    $('#sysToastOpen').addEventListener('click', () => {
+      hideSysToast();
+      restoreWindow();
+      setTab('today');
+    });
+
+    // outside clicks
+    document.addEventListener('click', (e) => {
+      // composedPath 在派发时固定：卡片内的圆圈被点后列表会重绘，节点虽已脱离 DOM，仍能判断点击来自托盘卡片
+      const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+      const from = (sel) => path.some((n) => n.matches && n.matches(sel)) || Boolean(e.target.closest && e.target.closest(sel));
+      if (!from('.time-pop') && !from('[data-action="time"]')) closeTimePop();
+      const keepTray = ['#trayCard', '#trayChevron', '#trayApp', '#btnClose', '#actionToast', '#btnPreviewTray', '#btnAnnot', '#annoPanel'];
+      if (!keepTray.some(from)) hideTrayCard();
+    });
+
+    // keyboard
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if ($('.time-pop')) { closeTimePop(); return; }
+        if (isLayerOpen($('#addLayer'))) { closeAddModal(); return; }
+        if (isLayerOpen($('#flowLayer'))) { closeFlowEditor(); return; }
+        if (isLayerOpen($('#drawerLayer'))) { closeDrawer(); return; }
+        if (document.body.classList.contains('anno-mode')) { applyAnnoMode(false); return; }
+        if (isTrayCardOpen()) { hideTrayCard(); return; }
+        return;
+      }
+      const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes((document.activeElement && document.activeElement.tagName) || '');
+      const anyLayer = isLayerOpen($('#addLayer')) || isLayerOpen($('#flowLayer')) || isLayerOpen($('#drawerLayer'));
+      if (anyLayer || typing) return;
+      if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        if (ui.winState === 'min' || ui.winState === 'tray') restoreWindow();
+        openAddModal();
+      } else if (e.key.toLowerCase() === 'n' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        if (ui.winState === 'min' || ui.winState === 'tray') restoreWindow();
+        openAddModal();
+      }
+    });
+
+    // resize
+    let resizeRaf = null;
+    window.addEventListener('resize', () => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        layout();
+        closeTimePop();
+      });
+    });
+  }
+
+  /* ---------------- 初始化与截图参数 ---------------- */
+  function init() {
+    // Query 参数：用于无头浏览器导出设计稿 / 静态状态
+    const initialTab = ['today', 'all', 'flows'].includes(params.get('tab')) ? params.get('tab') : 'today';
+    const editParam = params.get('edit');
+    const annotOn = params.get('annot') === '1';
+    const chromeOn = params.get('chrome') !== '0';
+    const demo = params.get('demo');
+    const demoAfter = demo === 'after';
+    const demoDesktop = demo === 'desktop';
+    const demoTray = demo === 'tray';
+    const notifyOn = params.get('notify') === '1';
+
+    $('#trayTime').textContent = hhmm(NOW);
+    $('#trayDate').textContent = '2025/10/24';
+
+    bindEvents();
+    applySettingsToDOM();
+    state.tab = initialTab;
+    if (demoDesktop || demoTray) {
+      ui.winState = 'tray';
+      if (demoDesktop) state.settings.desktopCard = true;
+      if (demoTray) document.body.classList.add('tray-preview');
+    }
+    updateWindowUI();
+    updateDeskCardUI();
+    if (!chromeOn) document.body.classList.add('no-chrome');
+
+    renderAll();
+
+    if (editParam !== null) {
+      const index = Number(editParam);
+      const flow = Number.isInteger(index) && index >= 0 ? state.flows[index] : state.flows.find((f) => f.id === editParam);
+      if (flow) openFlowEditor(flow.id, { silent: true });
+    }
+
+    if (demoTray) showTrayCard();
+
+    layout();
+
+    if (annotOn) {
+      applyAnnoMode(true);
+    }
+
+    if (demoAfter) {
+      setTimeout(() => {
+        const sorted = sortedTasks();
+        if (sorted[0]) advanceTask(sorted[0].id);
+      }, 360);
+    }
+
+    if (notifyOn) {
+      setTimeout(() => showSysToast(), 260);
+    }
+
+    // 等字体 / 布局稳定后再次校准窗口与标注连线
+    setTimeout(() => { layout(); if (document.body.classList.contains('anno-mode')) drawAnnoLines(); }, 120);
+    setTimeout(() => { layout(); if (document.body.classList.contains('anno-mode')) drawAnnoLines(); }, 600);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+</body>
+</html>
