@@ -10,3 +10,7 @@ target/
 # OS
 .DS_Store
 Thumbs.db
+
+# Installer output
+installer/Output/
+dist/
