@@ -1052,10 +1052,10 @@ fn draw_task_menu(ui: &mut Ui, state: &mut AppState, mu: &mut MainUi) {
 
 // ------------------------------------------------------------------ 弹窗
 
-fn modal_scrim(ui: &mut Ui, id: &str, full: Rect, t: f32) -> egui::Response {
+fn modal_scrim(ui: &mut Ui, id: &str, rect: Rect, t: f32) -> egui::Response {
     ui.painter()
-        .rect_filled(full, 0.0, Color32::from_black_alpha((110.0 * t) as u8));
-    ui.interact(full, Id::unique(("scrim", id)), Sense::click_and_drag())
+        .rect_filled(rect, 0.0, Color32::from_black_alpha((110.0 * t) as u8));
+    ui.interact(rect, Id::unique(("scrim", id)), Sense::click_and_drag())
 }
 
 fn draw_modal(ui: &mut Ui, state: &mut AppState, mu: &mut MainUi, full: Rect) {
@@ -1076,7 +1076,9 @@ fn draw_modal(ui: &mut Ui, state: &mut AppState, mu: &mut MainUi, full: Rect) {
         .interactable(true)
         .show(&ctx, |ui| {
             ui.set_clip_rect(full);
-            let scrim = modal_scrim(ui, "modal", full, t);
+            // 遮罩不盖住标题栏，弹窗打开时仍可拖动窗口、最小化/关闭。
+            let scrim_rect = Rect::from_min_max(full.min + vec2(0.0, TITLE_H), full.max);
+            let scrim = modal_scrim(ui, "modal", scrim_rect, t);
             let base: f32 = match modal {
                 Some(Modal::Add(_)) => 540.0,
                 _ => 680.0,
@@ -1392,9 +1394,17 @@ fn flow_form_ui(ui: &mut Ui, state: &mut AppState, f: &mut FlowForm) -> bool {
             .color(p.muted),
     );
     let mut action: Option<(usize, i32)> = None;
+    // 底部「添加一步」、错误提示和按钮行固定在可见区域内，步骤列表占用剩余高度并可滚动。
+    let steps_h = (ui.available_height() - 140.0).clamp(96.0, 360.0);
+    // 默认悬浮滚动条静止时完全透明，这里改用常显的细滚动条，让用户看得出可以滚动。
+    ui.spacing_mut().scroll = egui::style::ScrollStyle {
+        foreground_color: true,
+        ..egui::style::ScrollStyle::thin()
+    };
     egui::ScrollArea::vertical()
         .id_salt("flow-steps")
-        .max_height(300.0)
+        .max_height(steps_h)
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
         .auto_shrink([false, true])
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 8.0);
