@@ -6,8 +6,6 @@ members = ["crates/fleeting-core", "crates/fleeting-store", "crates/fleeting-app
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-authors = ["Jgao"]
-repository = "https://github.com/Jgao1024/Fleeting"
 
 [workspace.dependencies]
 chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }

@@ -1356,6 +1356,7 @@ fn add_form_ui(ui: &mut Ui, state: &mut AppState, f: &mut AddForm, goto_flows: &
 
 const DURATIONS: [u32; 9] = [30, 60, 120, 240, 480, 1440, 2880, 4320, 10080];
 
+#[allow(clippy::needless_range_loop)]
 fn flow_form_ui(ui: &mut Ui, state: &mut AppState, f: &mut FlowForm) -> bool {
     let p = pal();
     let mut close = false;
