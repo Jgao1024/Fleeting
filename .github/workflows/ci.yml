@@ -79,6 +79,37 @@ jobs:
         with:
           name: fleeting-${{ matrix.arch }}
           path: dist/*
+      - name: 冒烟：在 Windows 上启动程序（仅 x64，失败不阻塞）
+        if: matrix.arch == 'x64'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "dist\Fleeting-${{ steps.ver.outputs.version }}-x64.exe").Path
+          $env:FLEETING_DATA_DIR = Join-Path $PWD "smoke-data"
+          $env:FLEETING_SHOT_DIR = Join-Path $PWD "smoke-shots"
+          $env:FLEETING_DEV = "tray,toast"
+          New-Item -ItemType Directory -Force $env:FLEETING_SHOT_DIR | Out-Null
+          $p = Start-Process $exe -ArgumentList "--seed-demo" -PassThru
+          Start-Sleep -Seconds 8
+          # 第二次启动应当立刻退出，并让第一个实例回到「今天」
+          $p2 = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 5
+          "第二个实例已退出: $($p2.HasExited)"
+          Start-Sleep -Seconds 3
+          "第一个实例仍在运行: $(-not $p.HasExited)"
+          Get-Process fleeting*, Fleeting* -ErrorAction SilentlyContinue | Format-Table Name, Id, WorkingSet64
+          Get-ChildItem smoke-data\logs -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName }
+          Get-ChildItem smoke-shots -ErrorAction SilentlyContinue | Format-Table Name, Length
+          Stop-Process -Name "Fleeting-*" -Force -ErrorAction SilentlyContinue
+          if ($p.HasExited) { throw "程序提前退出，退出码 $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.arch == 'x64'
+        with:
+          name: smoke-windows
+          path: |
+            smoke-data/logs/*
+            smoke-shots/*
+          if-no-files-found: ignore
 
   release:
     name: 发布 Release

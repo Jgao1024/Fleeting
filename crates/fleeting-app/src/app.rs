@@ -191,6 +191,9 @@ impl FleetingApp {
 
     fn handle_events(&mut self, ctx: &egui::Context) {
         while let Ok(ev) = self.rx.try_recv() {
+            if !matches!(ev, UiEvent::Tick) {
+                tracing::info!("事件：{ev:?}");
+            }
             match ev {
                 UiEvent::Tick => {
                     self.state.tick();
