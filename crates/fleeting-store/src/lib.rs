@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use chrono::{DateTime, NaiveTime, Utc};
-use fleeting_core::{Data, Flow, Id, Reminder, Repeat, Settings, Step, Task};
+use fleeting_core::{Data, DoneEntry, DoneKind, Flow, Id, Reminder, Repeat, Settings, Step, Task};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use thiserror::Error;
 
@@ -21,7 +21,8 @@ pub enum StoreError {
 type Result<T> = std::result::Result<T, StoreError>;
 
 /// 迁移列表：下标 + 1 即目标 schema 版本。只能追加，不能修改旧项。
-const MIGRATIONS: &[&str] = &[r#"
+const MIGRATIONS: &[&str] = &[
+    r#"
 CREATE TABLE flows (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -56,7 +57,24 @@ CREATE TABLE settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
-"#];
+"#,
+    // v2：完成记录（用于「回顾」），并把已有的已完成任务 / 单次提醒回填进去。
+    r#"
+CREATE TABLE done_log (
+    id TEXT PRIMARY KEY,
+    at INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    ref_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT NOT NULL
+);
+CREATE INDEX idx_done_log_at ON done_log (at);
+INSERT INTO done_log (id, at, kind, ref_id, title, detail)
+    SELECT id, completed_at, 'task', id, title, flow_name FROM tasks WHERE completed_at IS NOT NULL;
+INSERT INTO done_log (id, at, kind, ref_id, title, detail)
+    SELECT id, done_at, 'reminder', id, title, '单次' FROM reminders WHERE done_at IS NOT NULL;
+"#,
+];
 
 pub struct Store {
     conn: Connection,
@@ -238,10 +256,39 @@ impl Store {
                 });
             }
         }
+        let mut done = Vec::new();
+        {
+            let mut st = self.conn.prepare(
+                "SELECT id, at, kind, ref_id, title, detail FROM done_log ORDER BY rowid",
+            )?;
+            let rows = st.query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, String>(4)?,
+                    r.get::<_, String>(5)?,
+                ))
+            })?;
+            for row in rows {
+                let (id, at, kind, ref_id, title, detail) = row?;
+                done.push(DoneEntry {
+                    id: parse_id(&id)?,
+                    at: from_ts(at)?,
+                    kind: DoneKind::parse(&kind)
+                        .ok_or_else(|| StoreError::Corrupt(format!("完成记录类型 {kind} 无效")))?,
+                    ref_id: parse_id(&ref_id)?,
+                    title,
+                    detail,
+                });
+            }
+        }
         Ok(Data {
             flows,
             tasks,
             reminders,
+            done,
         })
     }
 
@@ -277,6 +324,7 @@ impl Store {
         diff_flows(&tx, old, new)?;
         diff_tasks(&tx, old, new)?;
         diff_reminders(&tx, old, new)?;
+        diff_done(&tx, old, new)?;
         tx.commit()?;
         Ok(())
     }
@@ -384,6 +432,30 @@ fn diff_reminders(tx: &Transaction, old: &Data, new: &Data) -> Result<()> {
     Ok(())
 }
 
+/// 完成记录创建后不会被修改，只会新增或（恢复任务时）删除。
+fn diff_done(tx: &Transaction, old: &Data, new: &Data) -> Result<()> {
+    let old_ids: std::collections::HashSet<Id> = old.done.iter().map(|e| e.id).collect();
+    let new_ids: std::collections::HashSet<Id> = new.done.iter().map(|e| e.id).collect();
+    for id in old_ids.iter().filter(|id| !new_ids.contains(*id)) {
+        tx.execute("DELETE FROM done_log WHERE id = ?1", [id.to_string()])?;
+    }
+    for e in new.done.iter().filter(|e| !old_ids.contains(&e.id)) {
+        tx.execute(
+            "INSERT OR REPLACE INTO done_log (id, at, kind, ref_id, title, detail)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                e.id.to_string(),
+                ts(e.at),
+                e.kind.as_str(),
+                e.ref_id.to_string(),
+                e.title,
+                e.detail
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -443,6 +515,63 @@ mod tests {
     }
 
     #[test]
+    fn done_log_roundtrip_and_restore_deletes() {
+        let mut s = Store::open_in_memory().unwrap();
+        let mut d = sample();
+        s.save_changes(&Data::default(), &d).unwrap();
+        let old = d.clone();
+        let now = DateTime::from_timestamp(1_761_280_000, 0).unwrap();
+        let id = d.tasks[0].id;
+        d.advance_task(id, now, &tz()).unwrap();
+        d.advance_task(id, now, &tz()).unwrap();
+        let rid = d.reminders[0].id;
+        d.complete_reminder(rid, now, &tz()).unwrap();
+        s.save_changes(&old, &d).unwrap();
+        assert_eq!(d.done.len(), 3);
+        assert_eq!(s.load().unwrap(), d);
+
+        let old = d.clone();
+        d.restore_task(id, now, &tz()).unwrap();
+        assert_eq!(d.done.len(), 2);
+        s.save_changes(&old, &d).unwrap();
+        assert_eq!(s.load().unwrap(), d);
+    }
+
+    #[test]
+    fn migration_2_backfills_existing_completions() {
+        let dir = std::env::temp_dir().join(format!("fleeting-test-{}", uuid::Uuid::new_v4()));
+        let path = dir.join("fleeting.db");
+        std::fs::create_dir_all(&dir).unwrap();
+        {
+            // 手工构造一个只迁移到 v1 的旧库
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch("CREATE TABLE schema_version (version INTEGER NOT NULL);")
+                .unwrap();
+            conn.execute_batch(MIGRATIONS[0]).unwrap();
+            conn.execute("INSERT INTO schema_version (version) VALUES (1)", [])
+                .unwrap();
+            conn.execute(
+                "INSERT INTO tasks VALUES ('7b1d0f5e-0000-4000-8000-000000000001','旧任务',NULL,'年度续约','[{\"name\":\"a\",\"minutes\":30}]',0,100,50,200)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO reminders VALUES ('7b1d0f5e-0000-4000-8000-000000000002','旧提醒','09:00','once',100,300,NULL,NULL,50)",
+                [],
+            )
+            .unwrap();
+        }
+        let s = Store::open(&path).unwrap();
+        assert_eq!(s.schema_version().unwrap(), 2);
+        let d = s.load().unwrap();
+        assert_eq!(d.done.len(), 2);
+        assert_eq!(d.done[0].kind, DoneKind::Task);
+        assert_eq!(d.done[0].title, "旧任务");
+        assert_eq!(d.done[1].kind, DoneKind::Reminder);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn flow_order_persists() {
         let mut s = Store::open_in_memory().unwrap();
         let now = DateTime::from_timestamp(1_761_273_900, 0).unwrap();
@@ -478,11 +607,11 @@ mod tests {
         let path = dir.join("nested").join("fleeting.db");
         {
             let mut s = Store::open(&path).unwrap();
-            assert_eq!(s.schema_version().unwrap(), 1);
+            assert_eq!(s.schema_version().unwrap(), 2);
             s.save_changes(&Data::default(), &sample()).unwrap();
         }
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 1);
+        assert_eq!(s.schema_version().unwrap(), 2);
         assert_eq!(s.load().unwrap().tasks.len(), 1);
         let _ = std::fs::remove_dir_all(dir);
     }

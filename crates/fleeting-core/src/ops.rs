@@ -1,13 +1,13 @@
 //! 业务动作：一键流转、改期、流程/提醒增删改。全部是 `Data` 上的纯函数式变更，
 //! 调用方负责在变更前克隆快照（撤销）以及变更后持久化。
 
-use chrono::{DateTime, Duration, NaiveTime, TimeZone, Utc};
+use chrono::{DateTime, Duration, NaiveDate, NaiveTime, TimeZone, Utc};
 use uuid::Uuid;
 
 use crate::error::CoreError;
 use crate::fmt;
-use crate::model::{Data, Flow, Id, Reminder, Repeat, Step, Task};
-use crate::schedule::{local_date, next_occurrence_after, start_of_day, tomorrow_at};
+use crate::model::{Data, DoneEntry, DoneKind, Flow, Id, Reminder, Repeat, Step, Task};
+use crate::schedule::{at_local, local_date, next_occurrence_after, start_of_day, tomorrow_at};
 
 /// 操作结果文案，用于 toast（标题 + 副文案）。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,6 +116,29 @@ impl Data {
         v
     }
 
+    /// 完成记录按本地日期分组，最近的一天在前，同一天内按时间倒序。
+    /// `since` 为 `Some(日期)` 时只返回该日期（含）之后的记录。
+    pub fn done_by_day<Tz: TimeZone>(
+        &self,
+        tz: &Tz,
+        since: Option<NaiveDate>,
+    ) -> Vec<(NaiveDate, Vec<&DoneEntry>)> {
+        let mut v: Vec<&DoneEntry> = self.done.iter().collect();
+        v.sort_by_key(|e| std::cmp::Reverse((e.at, e.id)));
+        let mut out: Vec<(NaiveDate, Vec<&DoneEntry>)> = Vec::new();
+        for e in v {
+            let d = local_date(e.at, tz);
+            if since.is_some_and(|s| d < s) {
+                continue;
+            }
+            match out.last_mut() {
+                Some((day, list)) if *day == d => list.push(e),
+                _ => out.push((d, vec![e])),
+            }
+        }
+        out
+    }
+
     pub fn tasks_in_flow(&self, flow_id: Id) -> usize {
         self.tasks
             .iter()
@@ -193,7 +216,17 @@ impl Data {
             return Err(CoreError::TaskAlreadyDone);
         }
         let done_name = t.current_step().name.clone();
-        if t.is_last_step() {
+        let last = t.is_last_step();
+        let entry = DoneEntry {
+            id: Uuid::new_v4(),
+            at: now,
+            kind: if last { DoneKind::Task } else { DoneKind::Step },
+            ref_id: t.id,
+            title: t.title.clone(),
+            detail: format!("{} · {}", t.flow_name, done_name),
+        };
+        self.done.push(entry);
+        if last {
             t.completed_at = Some(now);
             return Ok(Feedback::new(
                 format!("已完成「{}」，整个流程走完", done_name),
@@ -261,18 +294,23 @@ impl Data {
         if !t.is_done() {
             return Err(CoreError::TaskNotDone);
         }
+        let task_id = t.id;
         t.completed_at = None;
         t.step_index = t.steps.len().saturating_sub(1);
         let step = t.current_step().clone();
         t.due_at = now + Duration::minutes(step.minutes as i64);
-        Ok(Feedback::new(
+        let fb = Feedback::new(
             format!("已恢复「{}」", t.title),
             format!(
                 "回到最后一步「{}」，{} 到期",
                 step.name,
                 fmt::due_label(t.due_at, now, tz)
             ),
-        ))
+        );
+        // 任务回到进行中，「走完」的那条记录不再成立。
+        self.done
+            .retain(|e| !(e.kind == DoneKind::Task && e.ref_id == task_id));
+        Ok(fb)
     }
 
     pub fn delete_task(&mut self, id: Id) -> Result<Feedback, CoreError> {
@@ -384,6 +422,43 @@ impl Data {
         Ok((id, fb))
     }
 
+    /// 添加指定日期的单次提醒。时间不晚于现在时返回 `TimeInPast`（不会悄悄顺延到明天）。
+    pub fn add_reminder_on<Tz: TimeZone>(
+        &mut self,
+        title: &str,
+        date: NaiveDate,
+        time: NaiveTime,
+        now: DateTime<Utc>,
+        tz: &Tz,
+    ) -> Result<(Id, Feedback), CoreError> {
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(CoreError::EmptyTitle);
+        }
+        let due = at_local(date, time, tz);
+        if due <= now {
+            return Err(CoreError::TimeInPast);
+        }
+        let r = Reminder {
+            id: Uuid::new_v4(),
+            title: title.to_string(),
+            time,
+            repeat: Repeat::Once,
+            next_due: due,
+            done_at: None,
+            notified_due: None,
+            snooze_until: None,
+            created_at: now,
+        };
+        let id = r.id;
+        let fb = Feedback::new(
+            format!("已添加提醒「{}」", r.title),
+            format!("单次 · 提醒时间 {}", fmt::due_label(due, now, tz)),
+        );
+        self.reminders.push(r);
+        Ok((id, fb))
+    }
+
     /// 完成本次提醒：单次标记完成；重复提醒排到下一个 occurrence。
     pub fn complete_reminder<Tz: TimeZone>(
         &mut self,
@@ -397,6 +472,14 @@ impl Data {
             .find(|r| r.id == id)
             .ok_or(CoreError::ReminderNotFound)?;
         r.snooze_until = None;
+        self.done.push(DoneEntry {
+            id: Uuid::new_v4(),
+            at: now,
+            kind: DoneKind::Reminder,
+            ref_id: r.id,
+            title: r.title.clone(),
+            detail: r.repeat.short().to_string(),
+        });
         match r.repeat {
             Repeat::Once => {
                 r.done_at = Some(now);
@@ -538,6 +621,77 @@ mod tests {
         d.save_flow(&flow3(), now).unwrap();
         let fid = d.flows[0].id;
         (d, fid, now)
+    }
+
+    #[test]
+    fn done_log_records_steps_task_and_restore_removes_task_entry() {
+        let (mut d, fid, now) = setup();
+        let (id, _) = d.create_task("华东制造", Some(fid), now).unwrap();
+        d.advance_task(id, now, &tz()).unwrap();
+        d.advance_task(id, now + Duration::hours(1), &tz()).unwrap();
+        d.advance_task(id, now + Duration::hours(2), &tz()).unwrap();
+        let kinds: Vec<DoneKind> = d.done.iter().map(|e| e.kind).collect();
+        assert_eq!(kinds, [DoneKind::Step, DoneKind::Step, DoneKind::Task]);
+        assert_eq!(d.done[0].detail, "年度续约 · 首次联系");
+        assert!(d
+            .done
+            .iter()
+            .all(|e| e.ref_id == id && e.title == "华东制造"));
+        d.restore_task(id, now + Duration::hours(3), &tz()).unwrap();
+        let kinds: Vec<DoneKind> = d.done.iter().map(|e| e.kind).collect();
+        assert_eq!(kinds, [DoneKind::Step, DoneKind::Step]);
+    }
+
+    #[test]
+    fn done_log_survives_task_delete_and_records_reminders() {
+        let (mut d, fid, now) = setup();
+        let (id, _) = d.create_task("A", Some(fid), now).unwrap();
+        d.advance_task(id, now, &tz()).unwrap();
+        d.delete_task(id).unwrap();
+        let t = NaiveTime::from_hms_opt(17, 30, 0).unwrap();
+        let (rid, _) = d
+            .add_reminder("日报", t, Repeat::Weekdays, now, &tz())
+            .unwrap();
+        d.complete_reminder(rid, now, &tz()).unwrap();
+        assert_eq!(d.done.len(), 2);
+        assert_eq!(d.done[1].kind, DoneKind::Reminder);
+        assert_eq!(d.done[1].detail, "每个工作日");
+    }
+
+    #[test]
+    fn done_by_day_groups_newest_first_and_filters() {
+        let (mut d, fid, _) = setup();
+        let (id, _) = d.create_task("A", Some(fid), local(20, 9, 0)).unwrap();
+        d.advance_task(id, local(20, 9, 30), &tz()).unwrap();
+        d.advance_task(id, local(22, 8, 0), &tz()).unwrap();
+        d.advance_task(id, local(22, 18, 0), &tz()).unwrap();
+        let days = d.done_by_day(&tz(), None);
+        assert_eq!(days.len(), 2);
+        assert_eq!(days[0].0, NaiveDate::from_ymd_opt(2025, 10, 22).unwrap());
+        assert_eq!(days[0].1.len(), 2);
+        assert!(days[0].1[0].at > days[0].1[1].at);
+        let since = NaiveDate::from_ymd_opt(2025, 10, 21).unwrap();
+        assert_eq!(d.done_by_day(&tz(), Some(since)).len(), 1);
+    }
+
+    #[test]
+    fn add_reminder_on_today_works_and_past_is_rejected() {
+        let (mut d, _, now) = setup(); // 10-24 10:45
+        let today = NaiveDate::from_ymd_opt(2025, 10, 24).unwrap();
+        let later = NaiveTime::from_hms_opt(11, 0, 0).unwrap();
+        let (id, _) = d
+            .add_reminder_on("给李总回电话", today, later, now, &tz())
+            .unwrap();
+        let r = d.reminders.iter().find(|r| r.id == id).unwrap();
+        assert_eq!(r.next_due, local(24, 11, 0));
+        assert_eq!(d.today_reminders(now, &tz()).len(), 1);
+        let past = NaiveTime::from_hms_opt(9, 0, 0).unwrap();
+        assert_eq!(
+            d.add_reminder_on("x", today, past, now, &tz()).unwrap_err(),
+            CoreError::TimeInPast
+        );
+        let tomorrow = today.succ_opt().unwrap();
+        assert!(d.add_reminder_on("x", tomorrow, past, now, &tz()).is_ok());
     }
 
     #[test]

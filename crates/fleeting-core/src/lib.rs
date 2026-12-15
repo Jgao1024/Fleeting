@@ -11,6 +11,6 @@ pub mod settings;
 
 pub use brief::{Brief, Urgent};
 pub use error::CoreError;
-pub use model::{Data, Flow, Id, Reminder, Repeat, Step, Task};
+pub use model::{Data, DoneEntry, DoneKind, Flow, Id, Reminder, Repeat, Step, Task};
 pub use ops::{Feedback, FlowDraft, Postpone};
 pub use settings::{DayPhase, Settings, ThemeMode, WinGeom};

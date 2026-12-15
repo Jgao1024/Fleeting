@@ -296,6 +296,21 @@ impl AppState {
         .map(|_| ())
     }
 
+    /// 添加指定日期的单次提醒。
+    pub fn add_reminder_on(
+        &mut self,
+        title: &str,
+        date: NaiveDate,
+        time: NaiveTime,
+    ) -> Result<(), CoreError> {
+        let title = title.to_string();
+        self.run(UNDO_SECS, |d, now, tz| {
+            d.add_reminder_on(&title, date, time, now, tz)
+                .map(|(_, fb)| fb)
+        })
+        .map(|_| ())
+    }
+
     pub fn complete_reminder(&mut self, id: Id) {
         self.run_toast(UNDO_SECS, |d, now, tz| d.complete_reminder(id, now, tz));
     }

@@ -1,15 +1,16 @@
-//! 主窗口：自绘标题栏、三页签（今天/全部/流程）、弹窗、设置抽屉。
+//! 主窗口：自绘标题栏、四页签（今天/全部/回顾/流程）、弹窗、设置抽屉。
 
 use std::time::Instant;
 
-use chrono::{Local, NaiveTime};
+use chrono::{Duration as ChronoDuration, Local, NaiveDate, NaiveTime, Timelike};
 use eframe::egui::{
     self, pos2, vec2, Align2, Color32, CursorIcon, Id, Key, Modifiers, Order, PointerButton, Rect,
     ResizeDirection, Sense, Stroke, StrokeKind, Ui, UiBuilder, ViewportCommand,
 };
 use fleeting_core::fmt;
 use fleeting_core::ops::next_reminder_time;
-use fleeting_core::{DayPhase, FlowDraft, Id as FId, Postpone, Repeat, Step, ThemeMode};
+use fleeting_core::schedule::{at_local, local_date};
+use fleeting_core::{DayPhase, DoneKind, FlowDraft, Id as FId, Postpone, Repeat, Step, ThemeMode};
 
 use super::cards::{reminder_row, task_card, Variant};
 use super::widgets::*;
@@ -21,7 +22,80 @@ use crate::view::{build_done, build_today};
 pub enum Tab {
     Today,
     All,
+    Review,
     Flows,
+}
+
+/// 「回顾」页的时间范围。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReviewRange {
+    Today,
+    Yesterday,
+    Week,
+    Month,
+    All,
+}
+
+impl ReviewRange {
+    const LIST: [ReviewRange; 5] = [
+        ReviewRange::Today,
+        ReviewRange::Yesterday,
+        ReviewRange::Week,
+        ReviewRange::Month,
+        ReviewRange::All,
+    ];
+    fn label(self) -> &'static str {
+        match self {
+            ReviewRange::Today => "今天",
+            ReviewRange::Yesterday => "昨天",
+            ReviewRange::Week => "最近 7 天",
+            ReviewRange::Month => "最近 30 天",
+            ReviewRange::All => "全部",
+        }
+    }
+    /// 范围的起始日期（含）。
+    fn since(self, today: NaiveDate) -> Option<NaiveDate> {
+        match self {
+            ReviewRange::Today => Some(today),
+            ReviewRange::Yesterday => today.pred_opt(),
+            ReviewRange::Week => Some(today - ChronoDuration::days(6)),
+            ReviewRange::Month => Some(today - ChronoDuration::days(29)),
+            ReviewRange::All => None,
+        }
+    }
+    fn contains(self, day: NaiveDate, today: NaiveDate) -> bool {
+        match self {
+            ReviewRange::Yesterday => Some(day) == today.pred_opt(),
+            _ => self.since(today).is_none_or(|s| day >= s),
+        }
+    }
+}
+
+/// 单次提醒的日期选项。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RemDay {
+    Today,
+    Tomorrow,
+    DayAfter,
+}
+
+impl RemDay {
+    const LIST: [RemDay; 3] = [RemDay::Today, RemDay::Tomorrow, RemDay::DayAfter];
+    fn label(self) -> &'static str {
+        match self {
+            RemDay::Today => "今天",
+            RemDay::Tomorrow => "明天",
+            RemDay::DayAfter => "后天",
+        }
+    }
+    fn date(self, today: NaiveDate) -> NaiveDate {
+        let n = match self {
+            RemDay::Today => 0,
+            RemDay::Tomorrow => 1,
+            RemDay::DayAfter => 2,
+        };
+        today + ChronoDuration::days(n)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -34,7 +108,9 @@ struct AddForm {
     title: String,
     mode: AddMode,
     flow: Option<FId>,
-    time: String,
+    day: RemDay,
+    hour: u32,
+    minute: u32,
     repeat: Repeat,
     error: Option<String>,
     focus_title: bool,
@@ -42,15 +118,39 @@ struct AddForm {
 
 impl AddForm {
     fn new() -> Self {
+        // 提醒时间默认是 30 分钟后（向上取整到 5 分钟），日期默认今天，这样一打开就能直接添加。
+        let now = Local::now() + ChronoDuration::minutes(30);
+        let t = now + ChronoDuration::minutes(((5 - now.minute() % 5) % 5) as i64);
+        let day = if t.date_naive() == Local::now().date_naive() {
+            RemDay::Today
+        } else {
+            RemDay::Tomorrow
+        };
         Self {
             title: String::new(),
             mode: AddMode::Flow,
             flow: None,
-            time: "09:00".into(),
+            day,
+            hour: t.hour(),
+            minute: t.minute(),
             repeat: Repeat::Once,
             error: None,
             focus_title: true,
         }
+    }
+
+    /// 把提醒时间设成「从现在起 minutes 分钟后」，并切到单次提醒。
+    fn set_in_minutes(&mut self, minutes: i64) {
+        let t = Local::now() + ChronoDuration::minutes(minutes);
+        self.day = if t.date_naive() == Local::now().date_naive() {
+            RemDay::Today
+        } else {
+            RemDay::Tomorrow
+        };
+        self.hour = t.hour();
+        self.minute = t.minute();
+        self.repeat = Repeat::Once;
+        self.error = None;
     }
 }
 
@@ -72,6 +172,7 @@ pub struct MainUi {
     modal_opened: Instant,
     drawer_open: bool,
     menu: Option<(FId, Rect)>,
+    review_range: ReviewRange,
     pub maximized: bool,
     pub outer_rect: Option<Rect>,
     pub db_path: String,
@@ -91,6 +192,7 @@ impl MainUi {
             modal_opened: Instant::now(),
             drawer_open: false,
             menu: None,
+            review_range: ReviewRange::Week,
             maximized: false,
             outer_rect: None,
             db_path,
@@ -336,9 +438,11 @@ fn draw_tabs(ui: &mut Ui, state: &mut AppState, mu: &mut MainUi, rect: Rect) {
     let tabs = [
         (Tab::Today, "今天"),
         (Tab::All, "全部"),
+        (Tab::Review, "回顾"),
         (Tab::Flows, "流程"),
     ];
-    let (cont, _) = ui.allocate_exact_size(vec2(3.0 * 82.0 + 8.0 + 8.0, 38.0), Sense::hover());
+    let (cont, _) =
+        ui.allocate_exact_size(vec2(tabs.len() as f32 * 86.0 + 4.0, 38.0), Sense::hover());
     ui.painter().rect_filled(cont, cr(12.0), p.paper2);
     ui.painter()
         .rect_stroke(cont, cr(12.0), Stroke::new(1.0, p.line), StrokeKind::Inside);
@@ -443,6 +547,7 @@ fn draw_body(ui: &mut Ui, state: &mut AppState, mu: &mut MainUi, body: Rect, blo
     match mu.tab {
         Tab::Today => page_today(&mut child, state, mu, col),
         Tab::All => page_all(&mut child, state, mu),
+        Tab::Review => page_review(&mut child, state, mu),
         Tab::Flows => page_flows(&mut child, state, mu),
     }
 }
@@ -838,6 +943,137 @@ fn page_all(ui: &mut Ui, state: &mut AppState, mu: &mut MainUi) {
                 let mut c = ui.new_child(UiBuilder::new().max_rect(br));
                 if button(&mut c, "恢复", BtnStyle::Ghost).clicked() {
                     state.restore(d.id);
+                }
+            }
+            ui.add_space(16.0);
+        });
+}
+
+fn page_review(ui: &mut Ui, state: &mut AppState, mu: &mut MainUi) {
+    let p = pal();
+    let today = local_date(crate::state::now(), &Local);
+    egui::ScrollArea::vertical()
+        .id_salt("review-scroll")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing = vec2(0.0, 10.0);
+            let r = page_title(ui, "回顾", "每天完成了哪些事");
+            // 时间范围下拉
+            let br =
+                Rect::from_center_size(pos2(r.right() - 70.0, r.center().y), vec2(140.0, 34.0));
+            let mut c = ui.new_child(UiBuilder::new().max_rect(br));
+            egui::ComboBox::from_id_salt("review-range")
+                .width(132.0)
+                .selected_text(mu.review_range.label())
+                .show_ui(&mut c, |ui| {
+                    for o in ReviewRange::LIST {
+                        ui.selectable_value(&mut mu.review_range, o, o.label());
+                    }
+                });
+
+            let range = mu.review_range;
+            let mut days = state.data.done_by_day(&Local, range.since(today));
+            days.retain(|(d, _)| range.contains(*d, today));
+            let (mut tasks, mut steps, mut rems) = (0, 0, 0);
+            for e in days.iter().flat_map(|(_, v)| v.iter()) {
+                match e.kind {
+                    DoneKind::Task => tasks += 1,
+                    DoneKind::Step => steps += 1,
+                    DoneKind::Reminder => rems += 1,
+                }
+            }
+            if days.is_empty() {
+                empty_card(
+                    ui,
+                    "这段时间还没有完成记录",
+                    "点掉任务的圆圈或处理提醒后，会自动记在这里",
+                );
+            } else {
+                let (sr, _) =
+                    ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
+                ui.painter().text(
+                    sr.left_center() + vec2(2.0, 0.0),
+                    Align2::LEFT_CENTER,
+                    format!(
+                        "{} · 共 {} 天有记录 · 走完流程 {} 个 · 推进步骤 {} 次 · 处理提醒 {} 个",
+                        range.label(),
+                        days.len(),
+                        tasks,
+                        steps,
+                        rems
+                    ),
+                    font(13.0),
+                    p.muted,
+                );
+            }
+            for (day, entries) in &days {
+                ui.add_space(6.0);
+                let name = if *day == today {
+                    "今天".to_string()
+                } else if Some(*day) == today.pred_opt() {
+                    "昨天".to_string()
+                } else {
+                    String::new()
+                };
+                let head = if name.is_empty() {
+                    fmt::date_with_weekday(*day)
+                } else {
+                    format!("{} · {}", name, fmt::date_with_weekday(*day))
+                };
+                section_header(ui, &head, entries.len(), "");
+                for e in entries {
+                    let (r, _) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::hover());
+                    let pt = ui.painter().clone();
+                    pt.rect_filled(r, cr(14.0), with_alpha(p.card, 0.8));
+                    pt.rect_stroke(r, cr(14.0), Stroke::new(1.0, p.line), StrokeKind::Inside);
+                    pt.text(
+                        pos2(r.left() + 16.0, r.center().y),
+                        Align2::LEFT_CENTER,
+                        fmt::hhmm(e.at, &Local),
+                        font_mono(13.0),
+                        p.muted,
+                    );
+                    let (bg, fg, tag) = match e.kind {
+                        DoneKind::Task => (p.jade_soft, p.jade, "走完流程"),
+                        DoneKind::Step => (p.line, p.muted, "推进一步"),
+                        DoneKind::Reminder => (p.accent_soft, p.accent_deep, "提醒"),
+                    };
+                    let ic = pos2(r.left() + 84.0, r.center().y);
+                    pt.circle_filled(ic, 12.0, bg);
+                    draw_icon(&pt, Icon::Check, ic, 13.0, fg);
+                    let tw = text_width(&pt, tag, font_bold(11.5)) + 18.0;
+                    let tr = Rect::from_center_size(
+                        pos2(r.right() - 16.0 - tw / 2.0, r.center().y),
+                        vec2(tw, 22.0),
+                    );
+                    pt.rect_filled(tr, cr(11.0), bg);
+                    pt.text(tr.center(), Align2::CENTER_CENTER, tag, font_bold(11.5), fg);
+                    let max_w = r.width() - 120.0 - tw - 24.0;
+                    let has_detail = !e.detail.is_empty();
+                    fit_text(
+                        &pt,
+                        pos2(
+                            r.left() + 108.0,
+                            r.center().y - if has_detail { 9.0 } else { 0.0 },
+                        ),
+                        Align2::LEFT_CENTER,
+                        &e.title,
+                        font_bold(15.0),
+                        p.ink,
+                        max_w,
+                    );
+                    if has_detail {
+                        fit_text(
+                            &pt,
+                            pos2(r.left() + 108.0, r.center().y + 11.0),
+                            Align2::LEFT_CENTER,
+                            &e.detail,
+                            font(12.0),
+                            p.muted,
+                            max_w,
+                        );
+                    }
                 }
             }
             ui.add_space(16.0);
@@ -1291,38 +1527,80 @@ fn add_form_ui(ui: &mut Ui, state: &mut AppState, f: &mut AddForm, goto_flows: &
             }
         }
         AddMode::Reminder => {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing = vec2(10.0, 0.0);
-                ui.label(
-                    egui::RichText::new("提醒时间")
-                        .font(font_bold(12.5))
-                        .color(p.muted),
-                );
-                text_input(
-                    ui,
-                    Id::unique("add-time"),
-                    &mut f.time,
-                    "HH:MM",
-                    100.0,
-                    15.0,
-                );
-            });
+            let now = crate::state::now();
+            let today = local_date(now, &Local);
+            let label = |ui: &mut Ui, t: &str| {
+                ui.label(egui::RichText::new(t).font(font_bold(12.5)).color(p.muted));
+            };
+            label(ui, "提醒方式");
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = vec2(8.0, 0.0);
                 for r in Repeat::ALL {
                     if chip(ui, r.label(), f.repeat == r).clicked() {
                         f.repeat = r;
+                        f.error = None;
                     }
                 }
             });
-            if let Ok(t) = NaiveTime::parse_from_str(f.time.trim(), "%H:%M") {
-                let n = crate::state::now();
-                let next = next_reminder_time(t, f.repeat, n, &Local);
-                ui.label(
-                    egui::RichText::new(format!("下次提醒：{}", fmt::due_label(next, n, &Local)))
-                        .font(font(13.0))
-                        .color(p.jade),
-                );
+            if f.repeat == Repeat::Once {
+                label(ui, "哪一天");
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(8.0, 0.0);
+                    for d in RemDay::LIST {
+                        if chip(ui, d.label(), f.day == d).clicked() {
+                            f.day = d;
+                            f.error = None;
+                        }
+                    }
+                    ui.label(
+                        egui::RichText::new(fmt::date_with_weekday(f.day.date(today)))
+                            .font(font(12.5))
+                            .color(p.muted),
+                    );
+                });
+            }
+            label(ui, "几点（点开选择）");
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing = vec2(6.0, 0.0);
+                ui.spacing_mut().combo_height = 300.0;
+                let hours: Vec<u32> = (0..24).collect();
+                let mut minutes: Vec<u32> = (0..60).step_by(5).collect();
+                if !minutes.contains(&f.minute) {
+                    minutes.push(f.minute);
+                    minutes.sort_unstable();
+                }
+                time_combo(ui, "add-hour", &mut f.hour, &hours, "时");
+                time_combo(ui, "add-minute", &mut f.minute, &minutes, "分");
+                ui.add_space(10.0);
+                for (txt, m) in [("10 分钟后", 10), ("30 分钟后", 30), ("1 小时后", 60)] {
+                    if chip(ui, txt, false).clicked() {
+                        f.set_in_minutes(m);
+                    }
+                }
+            });
+            if let Some(t) = NaiveTime::from_hms_opt(f.hour, f.minute, 0) {
+                let (text, ok) = if f.repeat == Repeat::Once {
+                    let due = at_local(f.day.date(today), t, &Local);
+                    if due <= now {
+                        ("这个时间已经过了，请选之后的时间".to_string(), false)
+                    } else {
+                        (
+                            format!("将在 {} 提醒", fmt::due_label(due, now, &Local)),
+                            true,
+                        )
+                    }
+                } else {
+                    let next = next_reminder_time(t, f.repeat, now, &Local);
+                    (
+                        format!("下次提醒：{}", fmt::due_label(next, now, &Local)),
+                        true,
+                    )
+                };
+                ui.label(egui::RichText::new(text).font(font(13.0)).color(if ok {
+                    p.jade
+                } else {
+                    p.accent_deep
+                }));
             }
         }
     }
@@ -1343,9 +1621,13 @@ fn add_form_ui(ui: &mut Ui, state: &mut AppState, f: &mut AddForm, goto_flows: &
     if submit && !close {
         let res = match f.mode {
             AddMode::Flow => state.create_task(&f.title, f.flow),
-            AddMode::Reminder => match NaiveTime::parse_from_str(f.time.trim(), "%H:%M") {
-                Ok(t) => state.add_reminder(&f.title, t, f.repeat),
-                Err(_) => Err(fleeting_core::CoreError::BadTime),
+            AddMode::Reminder => match NaiveTime::from_hms_opt(f.hour, f.minute, 0) {
+                Some(t) if f.repeat == Repeat::Once => {
+                    let today = local_date(crate::state::now(), &Local);
+                    state.add_reminder_on(&f.title, f.day.date(today), t)
+                }
+                Some(t) => state.add_reminder(&f.title, t, f.repeat),
+                None => Err(fleeting_core::CoreError::BadTime),
             },
         };
         match res {
@@ -1354,6 +1636,25 @@ fn add_form_ui(ui: &mut Ui, state: &mut AppState, f: &mut AddForm, goto_flows: &
         }
     }
     close
+}
+
+/// 两位数的下拉选择（时 / 分）。
+fn time_combo(ui: &mut Ui, salt: &str, value: &mut u32, opts: &[u32], unit: &str) {
+    let mut v = *value;
+    egui::ComboBox::from_id_salt(salt)
+        .width(52.0)
+        .selected_text(format!("{v:02}"))
+        .show_ui(ui, |ui| {
+            for o in opts {
+                ui.selectable_value(&mut v, *o, format!("{o:02}"));
+            }
+        });
+    *value = v;
+    ui.label(
+        egui::RichText::new(unit)
+            .font(font(13.0))
+            .color(pal().muted),
+    );
 }
 
 const DURATIONS: [u32; 9] = [30, 60, 120, 240, 480, 1440, 2880, 4320, 10080];

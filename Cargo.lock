@@ -697,7 +697,7 @@ dependencies = [
 
 [[package]]
 name = "fleeting-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ab_glyph",
  "chrono",
@@ -719,7 +719,7 @@ dependencies = [
 
 [[package]]
 name = "fleeting-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "serde",
@@ -729,7 +729,7 @@ dependencies = [
 
 [[package]]
 name = "fleeting-store"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "fleeting-core",
