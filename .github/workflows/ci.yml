@@ -27,29 +27,21 @@ jobs:
       - run: cargo test --workspace
 
   build:
-    name: 构建 ${{ matrix.arch }}
+    name: 构建 x86-64
     needs: check
     runs-on: windows-latest
-    # 32 位构建只是兜底，失败不应阻止 x64 发布。
-    continue-on-error: ${{ matrix.arch == 'x86' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x64
-            target: x86_64-pc-windows-msvc
-          - arch: x86
-            target: i686-pc-windows-msvc
+    env:
+      TARGET: x86_64-pc-windows-msvc
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ env.TARGET }}
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.target }}
+          key: ${{ env.TARGET }}
       - name: 编译 release
-        run: cargo build --release -p fleeting-app --target ${{ matrix.target }}
+        run: cargo build --release -p fleeting-app --target ${{ env.TARGET }}
       - name: 读取版本号
         id: ver
         shell: pwsh
@@ -66,21 +58,20 @@ jobs:
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" "/DArch=${{ matrix.arch }}" "/DExePath=..\target\${{ matrix.target }}\release\fleeting.exe" installer\fleeting.iss
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" "/DArch=x64" "/DExePath=..\target\${{ env.TARGET }}\release\fleeting.exe" installer\fleeting.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC 失败" }
       - name: 整理产物
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item "target\${{ matrix.target }}\release\fleeting.exe" "dist\Fleeting-${{ steps.ver.outputs.version }}-${{ matrix.arch }}.exe"
-          Copy-Item "installer\Output\Fleeting-Setup-${{ steps.ver.outputs.version }}-${{ matrix.arch }}.exe" dist\
+          Copy-Item "target\${{ env.TARGET }}\release\fleeting.exe" "dist\Fleeting-${{ steps.ver.outputs.version }}-x64.exe"
+          Copy-Item "installer\Output\Fleeting-Setup-${{ steps.ver.outputs.version }}-x64.exe" dist\
           Get-ChildItem dist | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
-          name: fleeting-${{ matrix.arch }}
+          name: fleeting-x64
           path: dist/*
-      - name: 冒烟：在 Windows 上启动程序（仅 x64，失败不阻塞）
-        if: matrix.arch == 'x64'
+      - name: 冒烟：在 Windows 上启动程序（失败不阻塞）
         continue-on-error: true
         shell: pwsh
         run: |
@@ -114,7 +105,7 @@ jobs:
           Stop-Process -Name fleeting -Force -ErrorAction SilentlyContinue
           if ($p.HasExited) { throw "程序提前退出，退出码 $($p.ExitCode)" }
       - uses: actions/upload-artifact@v4
-        if: always() && matrix.arch == 'x64'
+        if: always()
         with:
           name: smoke-windows
           path: |
@@ -140,4 +131,4 @@ jobs:
           gh release create "${{ github.ref_name }}" artifacts/* \
             --repo "${{ github.repository }}" \
             --title "Fleeting 流年 ${{ github.ref_name }}" \
-            --notes "Windows 10/11 安装包。**x64**（绝大多数电脑）请下载 \`Fleeting-Setup-*-x64.exe\`；仅 32 位 Windows 才需要 \`*-x86.exe\`。安装后首次运行会在系统托盘出现图标。已知限制见 README。"
+            --notes "Windows 10/11 安装包。仅支持 64 位 Windows（x86-64），请下载 \`Fleeting-Setup-*-x64.exe\`。安装后首次运行会在系统托盘出现图标。已知限制见 README。"
