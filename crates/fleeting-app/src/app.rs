@@ -76,6 +76,12 @@ impl FleetingApp {
             g.spawn_listener(bus.clone());
         }
 
+        // 开机自启以注册表为准（安装程序也可能写入），让设置页与真实状态一致。
+        #[cfg(windows)]
+        {
+            state.settings.autostart = platform::autostart_enabled();
+        }
+
         // 启动即处理：到点/错过的提醒合并补发一次；当天首次打开生成简报。
         state.ensure_morning_brief();
         state.tick();
