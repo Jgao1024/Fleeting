@@ -125,7 +125,7 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     let db_display = db_path.display().to_string();
-    eframe::run_native(
+    let result = eframe::run_native(
         "Fleeting 流年",
         options,
         Box::new(move |cc| {
@@ -139,5 +139,14 @@ fn main() -> eframe::Result {
                 db_display,
             )))
         }),
-    )
+    );
+    if let Err(e) = &result {
+        // 图形初始化失败（例如显卡驱动不支持 OpenGL）：写日志并给出可见提示，而不是静默退出。
+        tracing::error!("界面启动失败：{e}");
+        platform::show_fatal(&format!(
+            "Fleeting 流年 无法启动界面：\n{e}\n\n常见原因：显卡驱动过旧或在不支持 OpenGL 的虚拟机里运行。请更新显卡驱动后重试。日志目录：{}",
+            dir.join("logs").display()
+        ));
+    }
+    result
 }

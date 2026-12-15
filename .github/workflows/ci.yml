@@ -84,23 +84,34 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $exe = (Resolve-Path "dist\Fleeting-${{ steps.ver.outputs.version }}-x64.exe").Path
+          # CI 虚拟机没有显卡，只有 OpenGL 1.1；用 Mesa 软件渲染的 opengl32.dll 放在 exe 旁边，仅用于冒烟测试。
+          $rel = Invoke-RestMethod https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest
+          $asset = $rel.assets | Where-Object { $_.name -match 'release-msvc\.7z$' } | Select-Object -First 1
+          "Mesa: $($asset.name)"
+          Invoke-WebRequest $asset.browser_download_url -OutFile mesa.7z
+          7z x mesa.7z -omesa -y | Out-Null
+          New-Item -ItemType Directory -Force smoke-bin | Out-Null
+          Copy-Item "dist\Fleeting-${{ steps.ver.outputs.version }}-x64.exe" "smoke-bin\fleeting.exe"
+          Copy-Item "mesa\x64\*.dll" smoke-bin\
+          Get-ChildItem smoke-bin | Format-Table Name, Length
           $env:FLEETING_DATA_DIR = Join-Path $PWD "smoke-data"
           $env:FLEETING_SHOT_DIR = Join-Path $PWD "smoke-shots"
           $env:FLEETING_DEV = "tray,toast"
+          $env:GALLIUM_DRIVER = "llvmpipe"
           New-Item -ItemType Directory -Force $env:FLEETING_SHOT_DIR | Out-Null
+          $exe = (Resolve-Path "smoke-bin\fleeting.exe").Path
           $p = Start-Process $exe -ArgumentList "--seed-demo" -PassThru
-          Start-Sleep -Seconds 8
+          Start-Sleep -Seconds 12
+          "第一个实例仍在运行: $(-not $p.HasExited)"
           # 第二次启动应当立刻退出，并让第一个实例回到「今天」
           $p2 = Start-Process $exe -PassThru
-          Start-Sleep -Seconds 5
+          Start-Sleep -Seconds 6
           "第二个实例已退出: $($p2.HasExited)"
-          Start-Sleep -Seconds 3
           "第一个实例仍在运行: $(-not $p.HasExited)"
-          Get-Process fleeting*, Fleeting* -ErrorAction SilentlyContinue | Format-Table Name, Id, WorkingSet64
+          Get-Process fleeting -ErrorAction SilentlyContinue | Format-Table Name, Id, WorkingSet64
           Get-ChildItem smoke-data\logs -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName }
           Get-ChildItem smoke-shots -ErrorAction SilentlyContinue | Format-Table Name, Length
-          Stop-Process -Name "Fleeting-*" -Force -ErrorAction SilentlyContinue
+          Stop-Process -Name fleeting -Force -ErrorAction SilentlyContinue
           if ($p.HasExited) { throw "程序提前退出，退出码 $($p.ExitCode)" }
       - uses: actions/upload-artifact@v4
         if: always() && matrix.arch == 'x64'

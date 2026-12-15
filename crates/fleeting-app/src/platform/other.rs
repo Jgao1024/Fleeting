@@ -40,3 +40,7 @@ pub fn notify(kind: &NoteKind, title: &str, body: &str, _bus: &Bus) -> Result<()
     tracing::info!("[通知-开发模式] {kind:?} | {title} | {body}");
     Ok(())
 }
+
+pub fn show_fatal(msg: &str) {
+    eprintln!("{msg}");
+}

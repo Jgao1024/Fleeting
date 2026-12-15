@@ -17,7 +17,7 @@ use windows::Win32::System::Threading::{
     CreateEventW, CreateMutexW, SetEvent, WaitForSingleObject,
 };
 use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
-use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, MessageBoxW, MB_ICONERROR, MB_OK};
 use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, KEY_WRITE};
 use winreg::RegKey;
 
@@ -219,4 +219,18 @@ pub fn notify(kind: &NoteKind, title: &str, body: &str, bus: &Bus) -> Result<(),
         })
         .show()
         .map_err(|e| e.to_string())
+}
+
+/// 致命错误提示框（程序无控制台，不弹框用户就看不到原因）。
+pub fn show_fatal(msg: &str) {
+    let text = wide(msg);
+    let title = wide(APP_NAME);
+    unsafe {
+        MessageBoxW(
+            None,
+            PCWSTR(text.as_ptr()),
+            PCWSTR(title.as_ptr()),
+            MB_OK | MB_ICONERROR,
+        );
+    }
 }
