@@ -27,4 +27,6 @@ pub enum CoreError {
     TaskNotDone,
     #[error("提醒时间格式不正确，请使用 HH:MM")]
     BadTime,
+    #[error("{0}")]
+    Other(String),
 }

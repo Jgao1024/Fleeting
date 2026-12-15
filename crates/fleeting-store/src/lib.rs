@@ -491,16 +491,18 @@ mod tests {
     fn settings_roundtrip_and_defaults() {
         let mut s = Store::open_in_memory().unwrap();
         assert_eq!(s.load_settings().unwrap(), Settings::default());
-        let mut st = Settings::default();
-        st.close_to_tray = false;
-        st.theme = ThemeMode::Fixed(DayPhase::Night);
-        st.main_window = Some(WinGeom {
-            x: 1.0,
-            y: 2.0,
-            w: 1120.0,
-            h: 700.0,
-        });
-        st.card_pos = Some((26.0, 18.0));
+        let st = Settings {
+            close_to_tray: false,
+            theme: ThemeMode::Fixed(DayPhase::Night),
+            main_window: Some(WinGeom {
+                x: 1.0,
+                y: 2.0,
+                w: 1120.0,
+                h: 700.0,
+            }),
+            card_pos: Some((26.0, 18.0)),
+            ..Settings::default()
+        };
         s.save_settings(&st).unwrap();
         assert_eq!(s.load_settings().unwrap(), st);
         // 旧版本缺少字段时使用默认值

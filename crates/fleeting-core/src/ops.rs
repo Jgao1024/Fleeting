@@ -112,7 +112,7 @@ impl Data {
     /// 已完成任务，最近完成的在前。
     pub fn completed_tasks(&self) -> Vec<&Task> {
         let mut v: Vec<&Task> = self.tasks.iter().filter(|t| t.is_done()).collect();
-        v.sort_by(|a, b| b.completed_at.cmp(&a.completed_at));
+        v.sort_by_key(|t| std::cmp::Reverse(t.completed_at));
         v
     }
 

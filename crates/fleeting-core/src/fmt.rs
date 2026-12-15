@@ -6,9 +6,9 @@ use crate::schedule::local_date;
 
 /// 步骤时长：`30 分钟` / `4 小时` / `1 天` / `1 小时 30 分`。
 pub fn duration(minutes: u32) -> String {
-    if minutes >= 1440 && minutes % 1440 == 0 {
+    if minutes >= 1440 && minutes.is_multiple_of(1440) {
         format!("{} 天", minutes / 1440)
-    } else if minutes >= 60 && minutes % 60 == 0 {
+    } else if minutes >= 60 && minutes.is_multiple_of(60) {
         format!("{} 小时", minutes / 60)
     } else if minutes >= 60 {
         format!("{} 小时 {} 分", minutes / 60, minutes % 60)
