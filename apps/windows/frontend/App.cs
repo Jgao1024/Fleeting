@@ -2,16 +2,19 @@ using Fleeting.Backend;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.XamlTypeInfo;
 
 namespace Fleeting;
 
-public sealed class App : Application
+public sealed class App : Application, IXamlMetadataProvider
 {
     private Window? _window;
     private FleetingApp? _app;
     private DispatcherQueue? _dispatcher;
     private Mutex? _instanceMutex;
     private EventWaitHandle? _activateEvent;
+    private XamlControlsXamlMetaDataProvider? _metadataProvider;
 
     private const string MutexName = "Local\\Fleeting.SingleInstance";
     private const string EventName = "Local\\Fleeting.ShowWindow";
@@ -19,18 +22,28 @@ public sealed class App : Application
     public App()
     {
         UnhandledException += OnUnhandledException;
-        try
+    }
+
+    private XamlControlsXamlMetaDataProvider MetadataProvider
+    {
+        get
         {
-            // 没有 App.xaml，默认控件样式需要显式加载 XamlControlsResources。
-            Resources = new ResourceDictionary();
-            Resources.MergedDictionaries.Add(new XamlControlsResources());
-        }
-        catch (Exception ex)
-        {
-            StartupDiagnostics.Write("加载控件资源失败", ex);
-            throw;
+            if (_metadataProvider is null)
+            {
+                // 没有 App.xaml 时，WinUI 需要这个内置的 XAML 元数据提供器，
+                // 否则 XamlControlsResources 初始化会以 E_UNEXPECTED 失败。
+                XamlControlsXamlMetaDataProvider.Initialize();
+                _metadataProvider = new XamlControlsXamlMetaDataProvider();
+            }
+            return _metadataProvider;
         }
     }
+
+    public IXamlType GetXamlType(string fullName) => MetadataProvider.GetXamlType(fullName);
+
+    public IXamlType GetXamlType(Type type) => MetadataProvider.GetXamlType(type);
+
+    public XmlnsDefinition[] GetXmlnsDefinitions() => MetadataProvider.GetXmlnsDefinitions();
 
     private void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
@@ -51,11 +64,14 @@ public sealed class App : Application
     {
         try
         {
+            _ = MetadataProvider;
+            // 资源必须在 OnLaunched 里合并；在构造函数里设置 Resources 会抛异常。
+            Resources.MergedDictionaries.Add(new XamlControlsResources());
             LaunchCore(args);
         }
         catch (Exception ex)
         {
-            StartupDiagnostics.Write("OnLaunched 失败", ex);
+            StartupDiagnostics.Write("初始化界面资源或 OnLaunched 失败", ex);
             throw;
         }
     }
