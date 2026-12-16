@@ -9,12 +9,28 @@ public static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        WinRT.ComWrappersSupport.InitializeComWrappers();
-        Application.Start(p =>
+        try
         {
-            var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
-            SynchronizationContext.SetSynchronizationContext(context);
-            _ = new App();
-        });
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            Application.Start(p =>
+            {
+                var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
+                SynchronizationContext.SetSynchronizationContext(context);
+                try
+                {
+                    _ = new App();
+                }
+                catch (Exception ex)
+                {
+                    StartupDiagnostics.Write("创建 App 失败", ex);
+                    throw;
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("启动失败", ex);
+            throw;
+        }
     }
 }

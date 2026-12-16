@@ -18,19 +18,49 @@ public sealed class App : Application
 
     public App()
     {
-        // 没有 App.xaml，默认控件样式需要显式加载 XamlControlsResources。
-        Resources = new ResourceDictionary();
-        Resources.MergedDictionaries.Add(new XamlControlsResources());
         UnhandledException += OnUnhandledException;
+        try
+        {
+            // 没有 App.xaml，默认控件样式需要显式加载 XamlControlsResources。
+            Resources = new ResourceDictionary();
+            Resources.MergedDictionaries.Add(new XamlControlsResources());
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("加载控件资源失败", ex);
+            throw;
+        }
     }
 
     private void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
-        e.Handled = true;
-        (_window as MainWindow)?.ShowFatal(e.Message);
+        StartupDiagnostics.Write("界面未处理异常", e.Exception);
+        if (_window is MainWindow window)
+        {
+            e.Handled = true;
+            window.ShowFatal(e.Message);
+        }
+        else
+        {
+            // 窗口还没建立时让异常继续抛出，保留崩溃现场。
+            e.Handled = false;
+        }
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        try
+        {
+            LaunchCore(args);
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("OnLaunched 失败", ex);
+            throw;
+        }
+    }
+
+    private void LaunchCore(LaunchActivatedEventArgs args)
     {
         var isFirstInstance = false;
         _instanceMutex = new Mutex(true, MutexName, out isFirstInstance);

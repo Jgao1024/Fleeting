@@ -42,4 +42,18 @@
   <Target Name="CopyBackendToPublish" AfterTargets="Publish" Condition="Exists('$(MSBuildProjectDirectory)\..\..\..\target\release\fleeting-backend.exe')">
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\target\release\fleeting-backend.exe" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
   </Target>
+
+  <!--
+    未打包 WinUI 应用的 dotnet publish 不会自动带上应用自己的 PRI（WindowsAppSDK #6720）。
+    缺少 Fleeting.pri 时，启动 XamlControlsResources 会抛异常并以 0xC000027B 退出。
+    构建阶段生成的 PRI 已在 bin 目录，这里补进 publish 列表。
+  -->
+  <Target Name="IncludeProjectPriInPublish" AfterTargets="Build" BeforeTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup Condition="'$(WindowsPackageType)' == 'None' and Exists('$(ProjectPriFullPath)')">
+      <ResolvedFileToPublish Include="$(ProjectPriFullPath)">
+        <RelativePath>$(ProjectPriFileName)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 </Project>

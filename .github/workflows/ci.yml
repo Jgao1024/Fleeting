@@ -81,6 +81,9 @@ jobs:
           if (-not (Test-Path "publish-out\fleeting-backend.exe")) {
             throw "没有找到 fleeting-backend.exe"
           }
+          if (-not (Test-Path "publish-out\Fleeting.pri")) {
+            throw "发布目录缺少 Fleeting.pri（WinUI 未打包应用启动需要它）"
+          }
           Get-ChildItem publish-out | Format-Table Name, Length
 
       - name: 压缩便携版
@@ -111,11 +114,21 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force ui-shots | Out-Null
           Expand-Archive ui-input\fleeting-windows-x64.zip -DestinationPath ui-app -Force
+          if (-not (Test-Path "ui-app\Fleeting.pri")) {
+            throw "压缩包缺少 Fleeting.pri（WinUI 未打包应用启动需要它）"
+          }
           $app = Start-Process -FilePath "$PWD\ui-app\Fleeting.exe" -PassThru
           Start-Sleep -Seconds 12
           Get-Process Fleeting, fleeting-backend -ErrorAction SilentlyContinue |
             Select-Object Name, Id, MainWindowTitle | Format-Table
           if ($app.HasExited) {
+            Write-Host "Fleeting.exe 退出码: $($app.ExitCode)"
+            Get-ChildItem ui-app -Filter "*.pri" | Select-Object Name, Length | Format-Table
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction SilentlyContinue |
+              Where-Object { $_.ProviderName -in @('.NET Runtime', 'Application Error', 'Windows Error Reporting', 'Application Hang') } |
+              Format-List TimeCreated, ProviderName, Id, Message |
+              Out-String |
+              Set-Content ui-shots\crash-events.txt
             throw "Fleeting.exe 启动后退出，退出码 $($app.ExitCode)"
           }
           Add-Type -AssemblyName System.Windows.Forms
@@ -132,8 +145,8 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          if (Test-Path "$env:APPDATA\Fleeting\logs") {
-            Copy-Item "$env:APPDATA\Fleeting\logs" ui-shots\logs -Recurse -Force
+          if (Test-Path "$env:APPDATA\Fleeting") {
+            Copy-Item "$env:APPDATA\Fleeting" ui-shots\appdata -Recurse -Force
           }
           Stop-Process -Name Fleeting, fleeting-backend -Force -ErrorAction SilentlyContinue
 
