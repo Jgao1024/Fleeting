@@ -10,16 +10,16 @@
 
 ## 使用
 
-1. 到 [Releases](https://github.com/Jgao1024/Fleeting/releases) 下载最新的 `fleeting-windows-x64.zip`。
-2. 解压到任意目录，运行 `Fleeting.exe`（启动器）。Fleeting 本身不需要安装；首次运行会检查下面两个共享运行时，缺失时提示从微软官方下载并安装。
+1. 到 [Releases](https://github.com/Jgao1024/Fleeting/releases) 下载最新的 `Fleeting-Setup-<版本>.exe`（例如 `Fleeting-Setup-0.1.2.exe`）。
+2. 双击安装程序，按向导完成安装（默认装到当前用户目录 `%LOCALAPPDATA%\Programs\Fleeting`，可选桌面快捷方式，不需要管理员权限）。完成后从开始菜单或桌面运行 `Fleeting`；首次运行会检查下面两个共享运行时，缺失时提示从微软官方下载并安装。
 3. 首次打开先到「流程」页创建流程（每步设置名称和时长），再用右上角「新建」添加任务。
 4. 试用演示数据：`Fleeting.exe --seed-demo`（仅数据库为空时生效）。
 
-便携版未签名，SmartScreen 提示时点「更多信息 → 仍要运行」。
+安装程序未签名，SmartScreen 提示时点「更多信息 → 仍要运行」。
 
 ### 共享运行时
 
-Fleeting 面向 Windows 10（1809 及以上）/ 11 x64，依赖以下两个由微软提供、可被多个应用共用的运行时；压缩包里不重复携带它们：
+Fleeting 面向 Windows 10（1809 及以上）/ 11 x64，依赖以下两个由微软提供、可被多个应用共用的运行时；安装包里不重复携带它们：
 
 - **.NET 10 桌面运行时（x64）**。应用按 `net10.0` 编译并设置 `RollForward=Major`，所以本机若只装了更新的主版本（例如 .NET 11）也会直接使用。
 - **Windows App Runtime 2.7.2（x64）**，对应 Windows App SDK 2.7.2；引导器通过官方 bootstrap 接受 2.7.2 或更新的兼容 2.x 版本。
@@ -29,7 +29,7 @@ Fleeting 面向 Windows 10（1809 及以上）/ 11 x64，依赖以下两个由�
 - 官方页面：[.NET 10 下载](https://dotnet.microsoft.com/download/dotnet/10.0)
 - 官方安装包：[Windows App Runtime 2.7.2 x64](https://aka.ms/windowsappsdk/2.7/2.7.2/windowsappruntimeinstall-x64.exe)
 
-只有安装缺失运行时的那一刻需要管理员确认，由 Windows UAC 完成。界面本体是 `Fleeting.UI.exe`，请始终从 `Fleeting.exe` 启动，并保持压缩包解压后的目录完整。启动与排错日志在本机 `%TEMP%\fleeting-launcher.log`。
+只有安装缺失运行时的那一刻需要管理员确认，由 Windows UAC 完成。界面本体是 `Fleeting.UI.exe`，请始终从开始菜单、桌面或安装目录里的 `Fleeting.exe` 启动，并保持安装目录完整。启动与排错日志在本机 `%TEMP%\fleeting-launcher.log`。
 
 ## 功能
 
@@ -59,11 +59,14 @@ cargo build --release -p fleeting-backend -p fleeting-launcher
 dotnet publish apps/windows/frontend/Fleeting.csproj -c Release -r win-x64 --self-contained false `
   -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=false -o publish-out
 
-# 3. publish 会自动把后端与启动器放进 publish-out；Fleeting.exe 即启动器
+# 3. 可选：制作单文件安装程序（需要 Inno Setup 6，ISCC 在 PATH 中）
+iscc "/DMyAppVersion=0.1.2" apps\windows\installer\Fleeting.iss
+
+# 或者直接运行发布目录里的启动器
 .\publish-out\Fleeting.exe
 ```
 
-GitHub Actions（`windows-latest`）会自动完成构建，并把 `publish-out` 压缩成 `fleeting-windows-x64.zip`。推送到 `main`、提交 PR 或手动触发时，还会在 Windows 上安装两个官方运行时、用 `Fleeting.exe` 实际启动并确认 `Fleeting.UI.exe` 与后端进程存活、截图桌面。推送 `v*` 标签会创建 GitHub Release 并上传压缩包。
+GitHub Actions（`windows-latest`）会自动完成构建，并用 Inno Setup 把 `publish-out` 打成一个单文件安装程序 `release-artifacts\Fleeting-Setup-<版本>.exe`。推送到 `main`、提交 PR 或手动触发时，还会在 Windows 上静默安装这个安装程序、安装两个官方运行时、用 `Fleeting.exe` 实际启动并确认 `Fleeting.UI.exe` 与后端进程存活、截图桌面。推送 `v*` 标签会创建 GitHub Release，并只上传这个 EXE 安装程序（不再上传压缩包）。
 
 Rust 检查：
 
@@ -80,7 +83,8 @@ apps/
 ├── windows/
 │   ├── backend/           # Rust 后端进程：NDJSON 协议、调度循环
 │   ├── frontend/          # WinUI 3 界面（纯 C#）：主窗口、桌面卡片、托盘、设置
-│   └── launcher/          # Rust 启动器：检测/安装共享运行时，启动 Fleeting.UI.exe
+│   ├── launcher/          # Rust 启动器：检测/安装共享运行时，启动 Fleeting.UI.exe
+│   └── installer/         # Inno Setup 脚本：把发布目录打成单文件安装程序 EXE
 ├── macos/                 # macOS 端预留目录（暂未实现）
 crates/
 ├── fleeting-core          # 领域模型与状态机（纯 Rust）

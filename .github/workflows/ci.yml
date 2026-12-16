@@ -45,7 +45,7 @@ jobs:
         run: dotnet build apps/windows/frontend/Fleeting.csproj -c Debug -p:Platform=x64
 
   build:
-    name: 打包 Windows x64 便携版
+    name: 打包 Windows x64 安装程序
     needs: check
     runs-on: windows-latest
     steps:
@@ -99,16 +99,24 @@ jobs:
           }
           Get-ChildItem publish-out | Format-Table Name, Length
 
-      - name: 压缩便携版
+      - name: 制作单文件安装包（Inno Setup）
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force release-artifacts | Out-Null
-          Compress-Archive -Path "publish-out\*" -DestinationPath "release-artifacts\fleeting-windows-x64.zip" -Force
+          choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup 安装失败" }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "没有找到 ISCC.exe" }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          & $iscc "/DMyAppVersion=$version" "apps\windows\installer\Fleeting.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup 编译失败" }
+          $installer = "release-artifacts\Fleeting-Setup-$version.exe"
+          if (-not (Test-Path $installer)) { throw "没有生成 $installer" }
+          Get-Item $installer | Format-List Name, Length
 
       - uses: actions/upload-artifact@v4
         with:
-          name: fleeting-windows-x64
-          path: release-artifacts/*.zip
+          name: fleeting-windows-x64-setup
+          path: release-artifacts/Fleeting-Setup-*.exe
           if-no-files-found: error
 
   ui-smoke:
@@ -119,7 +127,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: fleeting-windows-x64
+          name: fleeting-windows-x64-setup
           path: ui-input
 
       - name: 安装共享运行时（与用户首次运行相同的官方安装包）
@@ -146,17 +154,22 @@ jobs:
             throw "Windows App Runtime 2.7.2 安装失败，退出码 $($p.ExitCode)"
           }
 
-      - name: 解压并启动程序，截取桌面
+      - name: 静默安装并启动程序，截取桌面
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force ui-shots | Out-Null
-          Expand-Archive ui-input\fleeting-windows-x64.zip -DestinationPath ui-app -Force
+          $installer = Get-ChildItem ui-input -Filter 'Fleeting-Setup-*.exe' | Select-Object -First 1
+          if (-not $installer) { throw '没有找到 Fleeting-Setup-*.exe' }
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait -PassThru
+          Write-Host "安装程序退出码: $($install.ExitCode)"
+          if ($install.ExitCode -ne 0) { throw "Fleeting 安装失败，退出码 $($install.ExitCode)" }
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Fleeting'
           foreach ($required in @('Fleeting.exe', 'Fleeting.UI.exe', 'fleeting-backend.exe', 'Fleeting.UI.pri', 'Microsoft.WindowsAppRuntime.Bootstrap.dll')) {
-            if (-not (Test-Path (Join-Path 'ui-app' $required))) {
-              throw "压缩包缺少 $required"
+            if (-not (Test-Path (Join-Path $installDir $required))) {
+              throw "安装目录缺少 $required"
             }
           }
-          $app = Start-Process -FilePath "$PWD\ui-app\Fleeting.exe" -PassThru
+          $app = Start-Process -FilePath (Join-Path $installDir 'Fleeting.exe') -PassThru
           $deadline = (Get-Date).AddSeconds(30)
           do {
             Start-Sleep -Milliseconds 500
@@ -179,7 +192,7 @@ jobs:
               Copy-Item $launcherLog ui-shots\launcher.log -Force
               Get-Content $launcherLog
             }
-            Get-ChildItem ui-app -Filter "*.pri" | Select-Object Name, Length | Format-Table
+            Get-ChildItem $installDir -Filter "*.pri" | Select-Object Name, Length | Format-Table
             Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction SilentlyContinue |
               Where-Object { $_.ProviderName -in @('.NET Runtime', 'Application Error', 'Windows Error Reporting', 'Application Hang', 'Microsoft-Windows-AppModel-Runtime') } |
               Format-List TimeCreated, ProviderName, Id, Message |
@@ -226,14 +239,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-          name: fleeting-windows-x64
+          name: fleeting-windows-x64-setup
 
       - name: 创建 Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la artifacts
-          gh release create "${{ github.ref_name }}" artifacts/fleeting-windows-x64.zip \
+          exe=$(find artifacts -maxdepth 2 -name 'Fleeting-Setup-*.exe' | head -n 1)
+          test -n "$exe"
+          gh release create "${{ github.ref_name }}" "$exe" \
             --repo "${{ github.repository }}" \
             --title "Fleeting 流年 ${{ github.ref_name }}" \
-            --notes "Windows 10（1809+）/ 11 便携版（64 位 x86-64）。解压后运行 \`Fleeting.exe\`：首次启动会检查 .NET 10 桌面运行时与 Windows App Runtime 2.7.2，缺失时会提示从微软官方下载安装（需要联网，并在 UAC 权限确认中选择“是”）。macOS 端暂未发布。"
+            --notes "Windows 10（1809+）/ 11 安装包（64 位 x86-64）。下载并运行 \`Fleeting-Setup-*.exe\` 完成安装（默认装到当前用户目录，无需管理员权限，可选桌面快捷方式）；首次启动会检查 .NET 10 桌面运行时与 Windows App Runtime 2.7.2，缺失时会提示从微软官方下载安装（需要联网，并在 UAC 权限确认中选择“是”）。macOS 端暂未发布。"

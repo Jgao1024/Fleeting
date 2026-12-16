@@ -176,7 +176,7 @@ dependencies = [
 
 [[package]]
 name = "fleeting-backend"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "dirs",
@@ -195,14 +195,14 @@ dependencies = [
 
 [[package]]
 name = "fleeting-brand"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "ab_glyph",
 ]
 
 [[package]]
 name = "fleeting-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "serde",
@@ -212,11 +212,11 @@ dependencies = [
 
 [[package]]
 name = "fleeting-launcher"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "fleeting-platform"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "fleeting-core",
  "tauri-winrt-notification",
@@ -227,7 +227,7 @@ dependencies = [
 
 [[package]]
 name = "fleeting-service"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "fleeting-core",
@@ -242,7 +242,7 @@ dependencies = [
 
 [[package]]
 name = "fleeting-store"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "fleeting-core",

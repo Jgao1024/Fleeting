@@ -7,6 +7,7 @@ apps/windows/
 ├── backend/      # Rust 后端进程：协议适配、调度循环、通知与数据读写
 ├── frontend/     # WinUI 3 界面：主窗口、桌面卡片、托盘、设置
 ├── launcher/     # Rust 启动器：检查共享运行时，缺失时调用微软官方安装包，然后启动界面
+├── installer/    # Inno Setup 脚本：把 publish-out 打成单文件安装程序 EXE
 └── README.md
 ```
 
@@ -48,4 +49,13 @@ dotnet publish apps/windows/frontend/Fleeting.csproj -c Release -r win-x64 --sel
   -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=false -o publish-out
 ```
 
-csproj 的发布目标会把 `fleeting-backend.exe` 与启动器 `fleeting-launcher.exe`（改名为 `publish-out\Fleeting.exe`）复制到发布目录。产出中 `Fleeting.UI.exe` 是界面本体，`Fleeting.UI.pri` 是它启动所需的资源索引。GitHub Actions 会把整个目录压缩为 `fleeting-windows-x64.zip`，并在 Windows 上安装官方共享运行时后实际启动验证。
+csproj 的发布目标会把 `fleeting-backend.exe` 与启动器 `fleeting-launcher.exe`（改名为 `publish-out\Fleeting.exe`）复制到发布目录。产出中 `Fleeting.UI.exe` 是界面本体，`Fleeting.UI.pri` 是它启动所需的资源索引。
+
+单文件安装程序（需要 Inno Setup 6）：
+
+```powershell
+iscc "/DMyAppVersion=0.1.2" apps\windows\installer\Fleeting.iss
+# 产出 release-artifacts\Fleeting-Setup-0.1.2.exe
+```
+
+安装程序默认装到 `%LOCALAPPDATA%\Programs\Fleeting`，不需要管理员权限；GitHub Actions 只上传这个 EXE 到 Release，并在 Windows 上静默安装它、安装官方共享运行时后实际启动验证。
