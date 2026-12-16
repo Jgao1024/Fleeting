@@ -30,7 +30,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Rust 格式检查
         run: cargo fmt --all -- --check
@@ -57,32 +57,45 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
-      - name: 构建 Rust 后端
-        run: cargo build --release --locked -p fleeting-backend
+      - name: 构建 Rust 后端与 Windows 启动器
+        run: cargo build --release --locked -p fleeting-backend -p fleeting-launcher
 
-      - name: 发布 WinUI 前端（自包含）
+      - name: 发布 WinUI 前端（共享运行时）
         run: >
           dotnet publish apps/windows/frontend/Fleeting.csproj
-          -c Release -r win-x64 --self-contained true
-          -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
+          -c Release -r win-x64 --self-contained false
+          -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=false
           -o publish-out
 
-      - name: 检查后端程序
+      - name: 检查发布产物
         shell: pwsh
         run: |
           if (-not (Test-Path "publish-out\fleeting-backend.exe")) {
             Copy-Item "target\release\fleeting-backend.exe" "publish-out\fleeting-backend.exe"
           }
           if (-not (Test-Path "publish-out\Fleeting.exe")) {
-            throw "没有找到 Fleeting.exe"
+            Copy-Item "target\release\fleeting-launcher.exe" "publish-out\Fleeting.exe"
+          }
+          if (-not (Test-Path "publish-out\Fleeting.UI.exe")) {
+            throw "没有找到 Fleeting.UI.exe"
+          }
+          if (-not (Test-Path "publish-out\Fleeting.exe")) {
+            throw "没有找到引导器入口 Fleeting.exe"
           }
           if (-not (Test-Path "publish-out\fleeting-backend.exe")) {
             throw "没有找到 fleeting-backend.exe"
           }
-          if (-not (Test-Path "publish-out\Fleeting.pri")) {
-            throw "发布目录缺少 Fleeting.pri（WinUI 未打包应用启动需要它）"
+          if (-not (Test-Path "publish-out\Fleeting.UI.pri")) {
+            throw "发布目录缺少 Fleeting.UI.pri（WinUI 未打包应用启动需要它）"
+          }
+          if (-not (Test-Path "publish-out\Microsoft.WindowsAppRuntime.Bootstrap.dll")) {
+            throw "发布目录缺少 Microsoft.WindowsAppRuntime.Bootstrap.dll"
+          }
+          $runtimeConfig = Get-Content "publish-out\Fleeting.UI.runtimeconfig.json" -Raw | ConvertFrom-Json
+          if ($runtimeConfig.runtimeOptions.rollForward -ne "Major") {
+            throw "Fleeting.UI.runtimeconfig.json 缺少 rollForward=Major"
           }
           Get-ChildItem publish-out | Format-Table Name, Length
 
@@ -99,8 +112,8 @@ jobs:
           if-no-files-found: error
 
   ui-smoke:
-    name: Windows 界面启动冒烟
-    if: github.event_name == 'workflow_dispatch'
+    name: Windows 首次启动与界面冒烟
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: build
     runs-on: windows-latest
     steps:
@@ -109,27 +122,70 @@ jobs:
           name: fleeting-windows-x64
           path: ui-input
 
+      - name: 安装共享运行时（与用户首次运行相同的官方安装包）
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $dir = Join-Path $env:RUNNER_TEMP 'fleeting-runtime-install'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+
+          $dotnetInstaller = Join-Path $dir 'windowsdesktop-runtime-10.0.16-win-x64.exe'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.16/windowsdesktop-runtime-10.0.16-win-x64.exe' -OutFile $dotnetInstaller
+          $p = Start-Process -FilePath $dotnetInstaller -ArgumentList '/install','/passive','/norestart' -Wait -PassThru
+          Write-Host ".NET 10 Desktop Runtime 安装退出码: $($p.ExitCode)"
+          if ($p.ExitCode -notin 0, 3010, 1641) {
+            throw ".NET 10 Desktop Runtime 安装失败，退出码 $($p.ExitCode)"
+          }
+
+          $appRuntimeInstaller = Join-Path $dir 'WindowsAppRuntimeInstall-2.7.2-x64.exe'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://aka.ms/windowsappsdk/2.7/2.7.2/windowsappruntimeinstall-x64.exe' -OutFile $appRuntimeInstaller
+          $p = Start-Process -FilePath $appRuntimeInstaller -ArgumentList '--quiet' -Wait -PassThru
+          Write-Host "Windows App Runtime 2.7.2 安装退出码: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) {
+            throw "Windows App Runtime 2.7.2 安装失败，退出码 $($p.ExitCode)"
+          }
+
       - name: 解压并启动程序，截取桌面
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force ui-shots | Out-Null
           Expand-Archive ui-input\fleeting-windows-x64.zip -DestinationPath ui-app -Force
-          if (-not (Test-Path "ui-app\Fleeting.pri")) {
-            throw "压缩包缺少 Fleeting.pri（WinUI 未打包应用启动需要它）"
+          foreach ($required in @('Fleeting.exe', 'Fleeting.UI.exe', 'fleeting-backend.exe', 'Fleeting.UI.pri', 'Microsoft.WindowsAppRuntime.Bootstrap.dll')) {
+            if (-not (Test-Path (Join-Path 'ui-app' $required))) {
+              throw "压缩包缺少 $required"
+            }
           }
           $app = Start-Process -FilePath "$PWD\ui-app\Fleeting.exe" -PassThru
-          Start-Sleep -Seconds 12
-          Get-Process Fleeting, fleeting-backend -ErrorAction SilentlyContinue |
+          $deadline = (Get-Date).AddSeconds(30)
+          do {
+            Start-Sleep -Milliseconds 500
+            $ui = Get-Process -Name 'Fleeting.UI' -ErrorAction SilentlyContinue | Select-Object -First 1
+            $backend = Get-Process -Name 'fleeting-backend' -ErrorAction SilentlyContinue | Select-Object -First 1
+          } while (-not ($ui -and $backend) -and (Get-Date) -lt $deadline -and -not $app.HasExited)
+          Start-Sleep -Seconds 8
+          $ui = Get-Process -Name 'Fleeting.UI' -ErrorAction SilentlyContinue | Select-Object -First 1
+          $backend = Get-Process -Name 'fleeting-backend' -ErrorAction SilentlyContinue | Select-Object -First 1
+          Get-Process -Name 'Fleeting', 'Fleeting.UI', 'fleeting-backend' -ErrorAction SilentlyContinue |
             Select-Object Name, Id, MainWindowTitle | Format-Table
-          if ($app.HasExited) {
-            Write-Host "Fleeting.exe 退出码: $($app.ExitCode)"
+          $launcherLog = Join-Path $env:TEMP 'fleeting-launcher.log'
+          if (-not ($ui -and $backend)) {
+            if ($app.HasExited) {
+              Write-Host "Fleeting.exe 已退出，退出码: $($app.ExitCode)"
+            } else {
+              Write-Host "Fleeting.exe 仍在运行（可能弹出了安装或错误对话框）"
+            }
+            if (Test-Path $launcherLog) {
+              Copy-Item $launcherLog ui-shots\launcher.log -Force
+              Get-Content $launcherLog
+            }
             Get-ChildItem ui-app -Filter "*.pri" | Select-Object Name, Length | Format-Table
             Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction SilentlyContinue |
-              Where-Object { $_.ProviderName -in @('.NET Runtime', 'Application Error', 'Windows Error Reporting', 'Application Hang') } |
+              Where-Object { $_.ProviderName -in @('.NET Runtime', 'Application Error', 'Windows Error Reporting', 'Application Hang', 'Microsoft-Windows-AppModel-Runtime') } |
               Format-List TimeCreated, ProviderName, Id, Message |
               Out-String |
               Set-Content ui-shots\crash-events.txt
-            throw "Fleeting.exe 启动后退出，退出码 $($app.ExitCode)"
+            throw "Fleeting.UI.exe 或 fleeting-backend.exe 没有保持运行"
           }
           Add-Type -AssemblyName System.Windows.Forms
           Add-Type -AssemblyName System.Drawing
@@ -145,10 +201,14 @@ jobs:
         if: always()
         shell: pwsh
         run: |
+          $launcherLog = Join-Path $env:TEMP 'fleeting-launcher.log'
+          if (Test-Path $launcherLog) {
+            Copy-Item $launcherLog ui-shots\launcher.log -Force
+          }
           if (Test-Path "$env:APPDATA\Fleeting") {
             Copy-Item "$env:APPDATA\Fleeting" ui-shots\appdata -Recurse -Force
           }
-          Stop-Process -Name Fleeting, fleeting-backend -Force -ErrorAction SilentlyContinue
+          Stop-Process -Name 'Fleeting', 'Fleeting.UI', 'fleeting-backend' -Force -ErrorAction SilentlyContinue
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -176,4 +236,4 @@ jobs:
           gh release create "${{ github.ref_name }}" artifacts/fleeting-windows-x64.zip \
             --repo "${{ github.repository }}" \
             --title "Fleeting 流年 ${{ github.ref_name }}" \
-            --notes "Windows 10/11 便携版（64 位 x86-64）。解压后运行 \`Fleeting.exe\`。macOS 端暂未发布。"
+            --notes "Windows 10（1809+）/ 11 便携版（64 位 x86-64）。解压后运行 \`Fleeting.exe\`：首次启动会检查 .NET 10 桌面运行时与 Windows App Runtime 2.7.2，缺失时会提示从微软官方下载安装（需要联网，并在 UAC 权限确认中选择“是”）。macOS 端暂未发布。"

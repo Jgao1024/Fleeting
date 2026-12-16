@@ -211,6 +211,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "fleeting-launcher"
+version = "0.1.1"
+
+[[package]]
 name = "fleeting-platform"
 version = "0.1.1"
 dependencies = [

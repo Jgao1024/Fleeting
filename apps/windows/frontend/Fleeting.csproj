@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>Fleeting</RootNamespace>
-    <AssemblyName>Fleeting</AssemblyName>
+    <AssemblyName>Fleeting.UI</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\fleeting.ico</ApplicationIcon>
     <Platforms>x64</Platforms>
@@ -13,8 +13,11 @@
     <UseWinUI>true</UseWinUI>
     <StartupObject>Fleeting.Program</StartupObject>
     <WindowsPackageType>None</WindowsPackageType>
-    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-    <SelfContained>true</SelfContained>
+    <!-- 共享运行时：使用本机已安装的 .NET 10（或更新 major，由 RollForward=Major 允许）
+         和 Windows App Runtime 2.7.2（或更新的 2.x）。依赖由同级 launcher 生成的 Fleeting.exe 检查/安装。 -->
+    <RollForward>Major</RollForward>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <SelfContained>false</SelfContained>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -22,8 +25,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.9457" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
   </ItemGroup>
 
   <ItemGroup>
@@ -43,9 +46,14 @@
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\target\release\fleeting-backend.exe" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
   </Target>
 
+  <!-- 引导器统一改名为 Fleeting.exe 作为用户入口；界面本体是 Fleeting.UI.exe -->
+  <Target Name="CopyLauncherToPublish" AfterTargets="Publish" Condition="Exists('$(MSBuildProjectDirectory)\..\..\..\target\release\fleeting-launcher.exe')">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\target\release\fleeting-launcher.exe" DestinationFiles="$(PublishDir)Fleeting.exe" SkipUnchangedFiles="true" />
+  </Target>
+
   <!--
     未打包 WinUI 应用的 dotnet publish 不会自动带上应用自己的 PRI（WindowsAppSDK #6720）。
-    缺少 Fleeting.pri 时，启动 XamlControlsResources 会抛异常并以 0xC000027B 退出。
+    缺少 Fleeting.UI.pri 时，启动 XamlControlsResources 会抛异常并以 0xC000027B 退出。
     构建阶段生成的 PRI 已在 bin 目录，这里补进 publish 列表。
   -->
   <Target Name="IncludeProjectPriInPublish" AfterTargets="Build" BeforeTargets="ComputeResolvedFilesToPublishList">

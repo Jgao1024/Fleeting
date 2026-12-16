@@ -295,7 +295,7 @@
 - 时间与调度：Rust 后端定时器负责提醒触发、晨间简报、下次提醒计算；快照里带剩余/超时文本，UI 只负责展示。
 - Windows 能力：系统托盘（WinUI 3 界面层用 Win32 `Shell_NotifyIcon` 实现，菜单打开主窗口/切换桌面卡片/退出）、Windows Toast 通知（`tauri-winrt-notification` / `windows` crate 结合 AppUserModelID）、开机自启（HKCU Run 注册表 + `--autostart`）、单实例（互斥锁 + 激活回调）、关闭到托盘拦截。
 - 桌面卡片窗口：WinUI 3 创建一个**无边框、不占任务栏**的窗口；默认置顶但可在设置中关闭，拖动并记住屏幕位置；关闭主窗口只隐藏主窗口，不影响卡片；任务状态变化后主窗口与桌面卡片一起刷新。
-- 交付形态：GitHub Actions（`windows-latest`）验证 Rust 检查/测试与 WinUI 编译，然后发布自包含便携版并压缩为 `fleeting-windows-x64.zip`；推送 `v*` 标签自动创建 Release。
+- 交付形态：GitHub Actions（`windows-latest`）验证 Rust 检查/测试与 WinUI 编译，然后发布共享运行时便携版并压缩为 `fleeting-windows-x64.zip`；推送 `v*` 标签自动创建 Release。入口 `Fleeting.exe` 是由 `apps/windows/launcher` 编译的启动器，检测 .NET 10（允许更新主版本）与 Windows App Runtime 2.7.2（允许兼容的更新 2.x），缺失时用微软官方安装包安装，再启动 `Fleeting.UI.exe`。
 
 **为什么选"有序步骤清单"而不是可视化画布**：用户的真实场景是销售流程（一条线），维护成本低比"看起来强大"重要。后续若确实需要"跳过一步/退回一步/加急"，只需在任务卡片右键菜单加动作，不必推翻主界面。
 

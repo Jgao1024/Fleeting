@@ -1,0 +1,10 @@
+[package]
+name = "fleeting-launcher"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "fleeting-launcher"
+path = "src/main.rs"
