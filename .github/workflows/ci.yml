@@ -95,6 +95,55 @@ jobs:
           path: release-artifacts/*.zip
           if-no-files-found: error
 
+  ui-smoke:
+    name: Windows 界面启动冒烟
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: fleeting-windows-x64
+          path: ui-input
+
+      - name: 解压并启动程序，截取桌面
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ui-shots | Out-Null
+          Expand-Archive ui-input\fleeting-windows-x64.zip -DestinationPath ui-app -Force
+          $app = Start-Process -FilePath "$PWD\ui-app\Fleeting.exe" -PassThru
+          Start-Sleep -Seconds 12
+          Get-Process Fleeting, fleeting-backend -ErrorAction SilentlyContinue |
+            Select-Object Name, Id, MainWindowTitle | Format-Table
+          if ($app.HasExited) {
+            throw "Fleeting.exe 启动后退出，退出码 $($app.ExitCode)"
+          }
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+          $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+          $gfx.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          $bmp.Save("$PWD\ui-shots\desktop.png")
+          $gfx.Dispose()
+          $bmp.Dispose()
+
+      - name: 收集日志并关闭进程
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path "$env:APPDATA\Fleeting\logs") {
+            Copy-Item "$env:APPDATA\Fleeting\logs" ui-shots\logs -Recurse -Force
+          }
+          Stop-Process -Name Fleeting, fleeting-backend -Force -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fleeting-ui-smoke
+          path: ui-shots
+          if-no-files-found: warn
+
   release:
     name: 发布 Release
     if: startsWith(github.ref, 'refs/tags/v')
