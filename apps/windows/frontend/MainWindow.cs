@@ -380,9 +380,21 @@ public sealed class MainWindow : Window
             }
             else
             {
-                w = (int)Math.Min(1120 * scale, area.Width * 0.92);
                 h = (int)Math.Min(700 * scale, area.Height * 0.92);
-                x = area.X + (area.Width - w) / 2;
+                // 首次启动：有空间时把主窗口放在桌面卡片右侧，避免遮住卡片和标题栏。
+                var cardRight = area.X + (int)Math.Round((26 + 336) * scale);
+                var besideX = cardRight + (int)Math.Round(16 * scale);
+                var besideWidth = area.X + area.Width - besideX - (int)Math.Round(16 * scale);
+                if (snapshot.Settings.DesktopCard && besideWidth >= (int)Math.Round(760 * scale))
+                {
+                    w = Math.Min((int)Math.Round(1120 * scale), besideWidth);
+                    x = besideX;
+                }
+                else
+                {
+                    w = (int)Math.Min(1120 * scale, area.Width * 0.92);
+                    x = area.X + (area.Width - w) / 2;
+                }
                 y = area.Y + (area.Height - h) / 2;
             }
             w = Math.Max(w, (int)(760 * scale));
