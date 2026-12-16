@@ -1,0 +1,17 @@
+[package]
+name = "fleeting-service"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Fleeting 流年 应用服务层：状态、撤销、提醒调度、视图模型与前端 DTO"
+
+[dependencies]
+fleeting-core = { path = "../fleeting-core" }
+fleeting-store = { path = "../fleeting-store" }
+fleeting-platform = { path = "../fleeting-platform" }
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+thiserror.workspace = true
+tracing = "0.1"

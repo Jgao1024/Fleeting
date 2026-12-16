@@ -1,16 +1,28 @@
 # Rust / build artifacts
 target/
 **/*.rs.bk
+.cargo-home/
+
+# Node / frontend
+node_modules/
+.npm-cache/
+dist/
+*.tsbuildinfo
+
+# .NET / WinUI build output
+bin/
+obj/
+publish-out/
+release-artifacts/
+*.user
+*.suo
 
 # Local runtime data
 *.db
 *.db-shm
 *.db-wal
+.fleeting-dev/
 
 # OS
 .DS_Store
 Thumbs.db
-
-# Installer output
-installer/Output/
-dist/

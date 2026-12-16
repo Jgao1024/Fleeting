@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>Fleeting</RootNamespace>
+    <AssemblyName>Fleeting</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\fleeting.ico</ApplicationIcon>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <StartupObject>Fleeting.Program</StartupObject>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.9457" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\fleeting.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
+  <!-- 本机开发时：若已用 release 模式构建 fleeting-backend，自动放到 exe 旁边 -->
+  <Target Name="CopyBackendToOutput" AfterTargets="Build" Condition="Exists('$(MSBuildProjectDirectory)\..\..\..\target\release\fleeting-backend.exe')">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\target\release\fleeting-backend.exe" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- 发布时把 Rust 后端放到 exe 旁边（CI 先构建 release 版 fleeting-backend） -->
+  <Target Name="CopyBackendToPublish" AfterTargets="Publish" Condition="Exists('$(MSBuildProjectDirectory)\..\..\..\target\release\fleeting-backend.exe')">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\..\target\release\fleeting-backend.exe" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

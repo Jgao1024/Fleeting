@@ -49,9 +49,9 @@ pub fn remaining(due: DateTime<Utc>, now: DateTime<Utc>) -> String {
     }
 }
 
-/// 卡片上更紧凑的超时文案：`超时 2 小时 15 分`。
+/// 卡片上更紧凑的超时文案：`超时2小时15分`。
 pub fn overdue_short(due: DateTime<Utc>, now: DateTime<Utc>) -> String {
-    format!("超时 {}", span((now - due).num_seconds()))
+    format!("超时{}", span((now - due).num_seconds()).replace(' ', ""))
 }
 
 pub fn hhmm<Tz: TimeZone>(t: DateTime<Utc>, tz: &Tz) -> String {

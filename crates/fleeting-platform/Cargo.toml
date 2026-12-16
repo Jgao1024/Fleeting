@@ -1,0 +1,23 @@
+[package]
+name = "fleeting-platform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Fleeting 流年 操作系统适配层：通知、开机自启、显示器工作区"
+
+[dependencies]
+fleeting-core = { path = "../fleeting-core" }
+tracing = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.8"
+winreg = "0.56"
+windows = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Threading",
+    "Win32_System_Registry",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Security",
+] }

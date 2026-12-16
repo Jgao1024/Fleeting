@@ -1,0 +1,25 @@
+[package]
+name = "fleeting-backend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Fleeting 流年 Windows 后端服务：Rust 业务逻辑 + 本地 JSON 协议"
+
+[[bin]]
+name = "fleeting-backend"
+path = "src/main.rs"
+
+[dependencies]
+fleeting-core = { path = "../../../crates/fleeting-core" }
+fleeting-store = { path = "../../../crates/fleeting-store" }
+fleeting-platform = { path = "../../../crates/fleeting-platform" }
+fleeting-service = { path = "../../../crates/fleeting-service" }
+fleeting-brand = { path = "../../../crates/fleeting-brand" }
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+dirs = "6"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+tracing-appender = "0.2"
+png = "0.18.1"

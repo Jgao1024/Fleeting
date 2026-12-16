@@ -191,7 +191,7 @@ def make_cover(total=TOTAL):
     text(draw, (724, 802), "交付内含 17 张 PNG 状态图 + 4 张虚线交互标注稿 + 单文件可点击 HTML。", hei(17), MUTED)
 
     draw.line((76, 880, W - 76, 880), fill=LINE, width=2)
-    text(draw, (76, 910), "正式客户端：Rust + Windows 桌面（建议 Tauri 2 + SQLite + 原生托盘/通知/开机自启）", hei(18), INK)
+    text(draw, (76, 910), "正式客户端：WinUI 3 前端 + Rust 后端 + SQLite + 原生托盘/通知/开机自启", hei(18), INK)
     text(draw, (76, 942), "本文件为 UI 设计稿合集；可点击原型见 html/liuzhuan-prototype.html，按钮逻辑与动效说明见 README.md。", hei(17), MUTED)
     # page chip
     chip = f"封面  ·  1 / {total}"

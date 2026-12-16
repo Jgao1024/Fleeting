@@ -1,0 +1,9 @@
+[package]
+name = "fleeting-brand"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Fleeting 流年 品牌图标栅格化"
+
+[dependencies]
+ab_glyph = "0.2"

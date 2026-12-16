@@ -1,7 +1,7 @@
 # Fleeting 流年 · UI 设计稿与可点击原型
 
 > Windows 桌面客户端（Rust）的 **UI 设计稿 + 可点击交互原型**。
-> 这一版交付的是"长什么样、怎么点、每个按钮做什么"的原型，不是最终的客户端安装包；正式软件后端使用 Rust，前端采用原生 Rust GUI（eframe/egui，不使用 Tauri/WebView）。
+> 这一版交付的是"长什么样、怎么点、每个按钮做什么"的原型，不是最终的客户端安装包。交互、布局、颜色与动效仍以本目录为准；实现层按用户后续决定为 **Rust 后端进程 + Windows 原生 WinUI 3（C#）前端**，详见 [../README.md](../README.md)。
 >
 > **命名说明**：本目录是项目定名 **Fleeting / 流年** 之前完成的原型阶段设计稿，其中的界面文案、截图和可点击原型沿用了临时名「流转」。正式应用请统一使用 **Fleeting 流年** 作为产品名；交互、布局、颜色与动效仍以本目录为准。
 >
@@ -286,16 +286,16 @@
 - 没有实现真正的系统开机自启、后台常驻、闹钟触发、持久化和多窗口。
 - 未做：任务编辑（改名/改流程/删除）、设置项全部真正生效（目前只有「在桌面显示今日卡片」「每日晨间简报」会即时改变原型行为，其余开关为 UI 演示）、输入自然语言解析、数据导入导出、多语言。
 
-**正式 Windows 客户端（Rust）方案（已定方向）**：
+**正式 Windows 客户端方案（最终实现）**：
 
-- 界面层：**原生 Rust GUI，采用 eframe/egui**（自绘、GPU 渲染，不使用 Tauri / Electron / 系统 WebView）。原因：正式客户端需要常驻托盘并同时保留主窗口、桌面卡片、托盘卡片三个轻量窗口，用户明确担心 WebView 壳的资源占用；原生 Rust 方案的常驻内存与包体更可控。主窗口、桌面卡片、托盘卡片用 eframe 多 viewport 实现。
-- 代码结构：Cargo workspace，`fleeting-core`（纯领域逻辑）/ `fleeting-store`（SQLite）/ `fleeting-app`（原生 GUI + Windows 集成）。
+- 界面层：**WinUI 3（C# / Windows App SDK，纯 C# 代码构建界面，不用 XAML）**；只做展示和命令调用。主窗口、桌面卡片两个 Window，另有通知条（窗口内 Toast）与系统托盘；不再使用 Vue 3 / Tauri。原 eframe/egui、Vue 3 + Tauri 两版实现均已移除。
+- 代码结构：Cargo workspace + 应用目录。共享逻辑在 `crates/`（`fleeting-core` 领域、`fleeting-store` SQLite、`fleeting-platform` 系统能力、`fleeting-service` 应用服务、`fleeting-brand` 图标字体）；Windows 端在 `apps/windows/backend`（Rust 进程：NDJSON 协议 + 调度循环）与 `apps/windows/frontend`（WinUI 3 前端）；macOS 端位置预留在 `apps/macos`。
+- 通信：前端启动后端子进程，通过标准输入/输出交换 UTF-8 NDJSON；后端在状态指纹变化时推送完整快照，所有动作都是命令；前端不做排序、计时、统计或持久化。
 - 数据层：`rusqlite`（SQLite，bundled）本地保存流程、任务快照、提醒、已完成、设置；Rust 侧定义 `Flow / Step / Task / Reminder` 模型与迁移。
-- 时间与调度：Rust 后台调度（定时器/线程）负责提醒触发、晨间简报、下次提醒计算；UI 每 30 秒刷新剩余/超时显示，不跳秒；开机自启时生成当天首次简报。
-- Windows 能力：系统托盘（`tray-icon`）、原生 Toast 通知（`notify-rust` / `winrt-notification` / `windows` crate 结合 AppUserModelID）、开机自启（HKCU Run 注册表 + `--autostart`）、单实例、关闭到托盘拦截。
-- 桌面卡片窗口：eframe 额外创建一个**无边框、透明、不占任务栏**的 viewport；默认置顶但可在设置中关闭，拖动并记住屏幕位置/多显示器；主窗口最大化时暂时隐藏；关闭主窗口只隐藏主窗口，不影响卡片；任务状态变化后主窗口、桌面卡片、托盘卡片一起刷新。
-- 托盘卡片窗口：`tray-icon` 左键单击事件切换一个无边框 popup viewport（失焦自动收起、贴任务栏上方）；托盘图标用当前未完成数动态生成角标；托盘卡片内点圆圈直接流转，双击非按钮区域才显示主窗口并切到「今天」。窗口位置按当前显示器工作区计算。
-- 交付形态：`cargo build --release` 生成原生 `fleeting.exe`（GitHub Actions windows-latest 验证编译与测试）；先做 MVP：今天页 + 一键流转/撤销 + 流程编辑/新建 + 提醒 + 桌面卡片 + 托盘卡片 + 托盘通知 + 本地存储，再补自然语言快速添加、导入导出、备份。
+- 时间与调度：Rust 后端定时器负责提醒触发、晨间简报、下次提醒计算；快照里带剩余/超时文本，UI 只负责展示。
+- Windows 能力：系统托盘（WinUI 3 界面层用 Win32 `Shell_NotifyIcon` 实现，菜单打开主窗口/切换桌面卡片/退出）、Windows Toast 通知（`tauri-winrt-notification` / `windows` crate 结合 AppUserModelID）、开机自启（HKCU Run 注册表 + `--autostart`）、单实例（互斥锁 + 激活回调）、关闭到托盘拦截。
+- 桌面卡片窗口：WinUI 3 创建一个**无边框、不占任务栏**的窗口；默认置顶但可在设置中关闭，拖动并记住屏幕位置；关闭主窗口只隐藏主窗口，不影响卡片；任务状态变化后主窗口与桌面卡片一起刷新。
+- 交付形态：GitHub Actions（`windows-latest`）验证 Rust 检查/测试与 WinUI 编译，然后发布自包含便携版并压缩为 `fleeting-windows-x64.zip`；推送 `v*` 标签自动创建 Release。
 
 **为什么选"有序步骤清单"而不是可视化画布**：用户的真实场景是销售流程（一条线），维护成本低比"看起来强大"重要。后续若确实需要"跳过一步/退回一步/加急"，只需在任务卡片右键菜单加动作，不必推翻主界面。
 

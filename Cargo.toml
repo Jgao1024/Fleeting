@@ -1,6 +1,13 @@
 [workspace]
 resolver = "2"
-members = ["crates/fleeting-core", "crates/fleeting-store", "crates/fleeting-app"]
+members = [
+  "crates/fleeting-core",
+  "crates/fleeting-store",
+  "crates/fleeting-platform",
+  "crates/fleeting-service",
+  "crates/fleeting-brand",
+  "apps/windows/backend",
+]
 
 [workspace.package]
 version = "0.1.1"
